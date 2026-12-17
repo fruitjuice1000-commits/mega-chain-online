@@ -436,6 +436,11 @@
           <option value="12x24" selected>盤面: 12×24</option>
           <option value="14x28">盤面: 14×28</option>
         </select>
+        <select id="color-mode" class="select-ctl" title="カラーモード切替（色覚サポート）">
+          <option value="standard" selected>🎨 標準</option>
+          <option value="cud">👁 色覚サポート</option>
+          <option value="mono">◐ モノクロ記号</option>
+        </select>
         <select id="cpu-diff" class="select-ctl hidden">
           <option value="easy">CPU: よわい</option>
           <option value="normal" selected>CPU: ふつう</option>
@@ -684,12 +689,32 @@
       let TOTAL_ROWS = PLAY_ROWS + BUFFER_ROWS;
       const LOCK_DELAY = 350;
 
-      const COLORS = [
-        { name: 'Red',    fill: '#ef4444', light: '#fca5a5', dark: '#991b1b', symbol: '●' },
-        { name: 'Blue',   fill: '#3b82f6', light: '#93c5fd', dark: '#1e40af', symbol: '▲' },
-        { name: 'Green',  fill: '#22c55e', light: '#86efac', dark: '#166534', symbol: '■' },
-        { name: 'Yellow', fill: '#eab308', light: '#fef08a', dark: '#854d0e', symbol: '◆' },
-      ];
+      const COLOR_PALETTES = {
+        standard: [
+          { name: 'Red',    fill: '#ef4444', light: '#fca5a5', dark: '#991b1b', fg: '#ffffff', symbol: '●' },
+          { name: 'Blue',   fill: '#3b82f6', light: '#93c5fd', dark: '#1e40af', fg: '#ffffff', symbol: '▲' },
+          { name: 'Green',  fill: '#22c55e', light: '#86efac', dark: '#166534', fg: '#ffffff', symbol: '■' },
+          { name: 'Yellow', fill: '#eab308', light: '#fef08a', dark: '#854d0e', fg: '#ffffff', symbol: '◆' },
+        ],
+        // カラーユニバーサルデザイン（Okabe-Ito ベース：1型・2型・3型すべてで高識別）
+        cud: [
+          { name: 'Vermilion', fill: '#D55E00', light: '#FDBA74', dark: '#7C2D12', fg: '#ffffff', symbol: '●' },
+          { name: 'Blue',      fill: '#0072B2', light: '#7DD3FC', dark: '#0C4A6E', fg: '#ffffff', symbol: '▲' },
+          { name: 'Sky',       fill: '#56B4E9', light: '#E0F2FE', dark: '#0369A1', fg: '#0f172a', symbol: '■' },
+          { name: 'Yellow',    fill: '#F0E442', light: '#FEF9C3', dark: '#854D0E', fg: '#0f172a', symbol: '◆' },
+        ],
+        // モノクロ4階調＋高コントラスト記号（色に頼らず遊べる）
+        mono: [
+          { name: 'White',  fill: '#f1f5f9', light: '#ffffff', dark: '#94a3b8', fg: '#0f172a', symbol: '●' },
+          { name: 'Silver', fill: '#94a3b8', light: '#cbd5e1', dark: '#475569', fg: '#0f172a', symbol: '▲' },
+          { name: 'Slate',  fill: '#475569', light: '#64748b', dark: '#1e293b', fg: '#ffffff', symbol: '■' },
+          { name: 'Dark',   fill: '#1e293b', light: '#334155', dark: '#020617', fg: '#f8fafc', symbol: '◆' },
+        ],
+      };
+
+      let colorMode = localStorage.getItem('mega_chain_color_mode') || 'standard';
+      if (!COLOR_PALETTES[colorMode]) colorMode = 'standard';
+      let COLORS = COLOR_PALETTES[colorMode];
 
       // =========================================================
       // SoundFX ("パッ" / "ドン" / "ドカーン" + Escalating Chain Chords)
@@ -1660,6 +1685,7 @@
       function drawSingleCell(context, x, y, size, colorIdx, alpha = 1) {
         const col = COLORS[colorIdx];
         if (!col) return;
+        const highContrast = colorMode !== 'standard';
         context.save();
         context.globalAlpha = alpha;
         context.fillStyle = col.fill;
@@ -1669,10 +1695,11 @@
         context.fillRect(x + 0.5, y + 0.5, Math.max(1.2, size * 0.16), size - 1);
         context.fillStyle = col.dark;
         context.fillRect(x + 0.5, y + size - Math.max(1.2, size * 0.18), size - 1, Math.max(1.2, size * 0.18));
-        if (size >= 10) {
-          context.fillStyle = 'rgba(255,255,255,0.75)';
-          context.font = `bold ${Math.max(6, Math.floor(size * 0.52))}px sans-serif`;
+        if (size >= 9) {
+          const symScale = highContrast ? 0.62 : 0.52;
+          context.font = `bold ${Math.max(6, Math.floor(size * symScale))}px sans-serif`;
           context.textAlign = 'center'; context.textBaseline = 'middle';
+          context.fillStyle = highContrast ? col.fg : 'rgba(255,255,255,0.8)';
           context.fillText(col.symbol, x + size / 2, y + size / 2 + 0.5);
         }
         context.restore();
@@ -1683,6 +1710,7 @@
         if (!col) return;
         const pulse = 0.72 + 0.28 * Math.sin(timeMs / 170);
         const cx = x + size / 2, cy = y + size / 2;
+        const darkCore = col.fg === '#0f172a';
         context.save();
         context.fillStyle = col.fill;
         context.fillRect(x + 0.5, y + 0.5, size - 1, size - 1);
@@ -1709,29 +1737,33 @@
           for (const [ex, ey] of endpoints) { context.moveTo(cx, cy); context.lineTo(ex, ey); }
           context.stroke();
         };
-        strokeLines(Math.max(4.5, size * 0.36), col.dark);
-        strokeLines(Math.max(2.6, size * 0.22), `rgba(255,255,255,${pulse})`);
+        const outerColor = darkCore ? '#0f172a' : col.dark;
+        const innerColor = darkCore ? `rgba(255,255,255,${pulse})` : `rgba(255,255,255,${pulse})`;
+        strokeLines(Math.max(4.5, size * 0.36), outerColor);
+        strokeLines(Math.max(2.6, size * 0.22), innerColor);
 
         context.beginPath(); context.arc(cx, cy, Math.max(2.2, size * 0.19), 0, Math.PI * 2);
-        context.fillStyle = col.dark; context.fill();
+        context.fillStyle = outerColor; context.fill();
         context.beginPath(); context.arc(cx, cy, Math.max(1.5, size * 0.13), 0, Math.PI * 2);
-        context.fillStyle = `rgba(255,255,255,${pulse})`; context.fill();
+        context.fillStyle = innerColor; context.fill();
         context.restore();
       }
 
       function drawBigBlock(context, x, y, size, colorIdx) {
         const col = COLORS[colorIdx];
         if (!col) return;
+        const highContrast = colorMode !== 'standard';
         context.save();
         context.fillStyle = col.dark; context.fillRect(x + 0.5, y + 0.5, size - 1, size - 1);
         context.fillStyle = col.fill; context.fillRect(x + 1.5, y + 1.5, size - 3, size - 3);
-        context.fillStyle = col.light; context.globalAlpha = 0.45;
+        context.fillStyle = col.light; context.globalAlpha = 0.4;
         context.fillRect(x + 2.5, y + 2.5, size - 5, size * 0.28);
         context.globalAlpha = 1;
-        context.strokeStyle = 'rgba(255,255,255,0.85)'; context.lineWidth = 1.4;
+        context.strokeStyle = col.fg === '#0f172a' ? 'rgba(15,23,42,0.75)' : 'rgba(255,255,255,0.85)';
+        context.lineWidth = highContrast ? 2 : 1.4;
         context.strokeRect(x + 2, y + 2, size - 4, size - 4);
-        context.fillStyle = '#ffffff';
-        context.font = `bold ${Math.max(9, Math.floor(size * 0.48))}px sans-serif`;
+        context.fillStyle = col.fg;
+        context.font = `bold ${Math.max(9, Math.floor(size * (highContrast ? 0.56 : 0.48)))}px sans-serif`;
         context.textAlign = 'center'; context.textBaseline = 'middle';
         context.fillText(col.symbol, x + size / 2, y + size / 2 + 0.5);
         context.restore();
@@ -2649,6 +2681,20 @@
       });
 
       Object.entries(modeBtns).forEach(([k, btn]) => btn.addEventListener('click', () => setMode(k)));
+
+      const colorModeSelect = document.getElementById('color-mode');
+      colorModeSelect.value = colorMode;
+      colorModeSelect.addEventListener('change', () => {
+        const next = colorModeSelect.value;
+        if (!COLOR_PALETTES[next]) return;
+        colorMode = next;
+        COLORS = COLOR_PALETTES[colorMode];
+        localStorage.setItem('mega_chain_color_mode', colorMode);
+        updateAllUI();
+        const now = performance.now();
+        p1.draw(now);
+        for (const c of getActivePeers()) c.draw(now);
+      });
 
       boardSizeSelect.addEventListener('change', () => {
         applyBoardDimensions(boardSizeSelect.value);
