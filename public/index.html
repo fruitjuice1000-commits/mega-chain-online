@@ -1,0 +1,2561 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MEGA CHAIN ONLINE — 12×24 / 14×28 4人対戦落ち物パズル</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --card: #1e293b;
+      --border: #334155;
+      --fg: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --success: #22c55e;
+      --board-bg: #070d19;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      overflow-x: hidden;
+    }
+    input, select, button { font-family: inherit; }
+    canvas { display: block; image-rendering: crisp-edges; }
+    .hidden { display: none !important; }
+    .app {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .badge-size {
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: var(--primary);
+      color: var(--primary-fg);
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: -0.02em;
+    }
+    .brand h1 { margin: 0; font-size: 15px; font-weight: 800; }
+    .brand p { margin: 0; font-size: 11px; color: var(--muted); }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .seg {
+      display: inline-flex;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+    .btn, .select-ctl {
+      background: var(--card);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn:hover { filter: brightness(1.12); }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-fg);
+      border-color: var(--primary);
+    }
+    .btn-danger {
+      background: #991b1b;
+      color: #fff;
+      border-color: #ef4444;
+    }
+    .vol-range { width: 64px; accent-color: var(--primary); cursor: pointer; }
+
+    /* Online Lobby Bar */
+    .lobby-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .lobby-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .input-txt {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 12px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .room-code-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      padding: 4px 12px;
+      border-radius: 6px;
+      background: var(--bg);
+      border: 1px solid var(--primary);
+      color: #93c5fd;
+    }
+    .player-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .chip.me { border-color: var(--primary); color: #93c5fd; }
+
+    /* Main Layout */
+    main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 16px;
+      flex: 1;
+    }
+    .boards-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .boards-stage {
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 12px;
+    }
+    .board-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .board-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      padding: 0 2px;
+    }
+    .board-frame {
+      position: relative;
+      border-radius: 8px;
+      border: 2px solid var(--border);
+      background: var(--card);
+      padding: 4px;
+    }
+    .ko-mask {
+      position: absolute;
+      inset: 0;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.72);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 14px;
+    }
+    .ko-mask small { font-size: 12px; font-weight: 600; color: #cbd5e1; }
+    .vs-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      align-self: center;
+      gap: 8px;
+    }
+    .vs-next-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      text-align: center;
+      width: 72px;
+    }
+    .vs-banner {
+      background: var(--primary);
+      color: #fff;
+      border-radius: 6px;
+      padding: 4px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      max-width: 104px;
+      line-height: 1.25;
+    }
+    .peers-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    /* Overlay */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      border-radius: 8px;
+      background: rgba(5, 10, 22, 0.78);
+      backdrop-filter: blur(2px);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      z-index: 20;
+    }
+    .ov-badge {
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.25);
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .overlay h2 { margin: 0 0 6px; font-size: 20px; font-weight: 900; }
+    .overlay p { margin: 0 0 14px; font-size: 12px; color: rgba(255,255,255,0.85); max-width: 280px; }
+    .ov-stats {
+      width: 100%;
+      max-width: 240px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      text-align: left;
+      font-size: 12px;
+    }
+    .standings-list {
+      width: 100%;
+      max-width: 240px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 14px;
+      text-align: left;
+      font-size: 12px;
+    }
+    .standings-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .standings-item:last-child { border-bottom: none; }
+
+    /* Side Panel */
+    aside {
+      width: 280px;
+      max-width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 4px;
+    }
+    .stat-box .lbl { font-size: 10px; color: var(--muted); }
+    .stat-box .val { font-family: ui-monospace, monospace; font-size: 14px; font-weight: 800; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .chain-banner {
+      margin-top: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 6px;
+      font-size: 11px;
+      font-family: ui-monospace, monospace;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--fg);
+      min-width: 22px;
+    }
+    .rules-list {
+      margin: 0;
+      padding-left: 16px;
+      color: var(--muted);
+      font-size: 11.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .rules-list strong { color: var(--fg); }
+
+    /* Mobile Touch Pad */
+    .touch-pad {
+      display: none;
+      width: 100%;
+      max-width: 340px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+    .touch-pad button {
+      padding: 10px 0;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .touch-pad .drop-btn {
+      grid-column: span 5;
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      font-size: 12px;
+    }
+    @media (max-width: 900px) {
+      .touch-pad { display: grid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div id="size-badge" class="badge-size">12×24</div>
+        <div>
+          <h1 id="size-title">MEGA CHAIN 12×24</h1>
+          <p>4色 導火線連鎖・大マス・大大マス落ち物パズル（オンライン4人対戦対応）</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="seg">
+          <button id="mode-solo" type="button" class="active">1人用</button>
+          <button id="mode-cpu" type="button">VS CPU</button>
+          <button id="mode-4p" type="button">4人CPU</button>
+          <button id="mode-online" type="button">🌐 オンライン</button>
+        </div>
+        <select id="board-size" class="select-ctl" title="フィールドサイズ">
+          <option value="12x24" selected>盤面: 12×24</option>
+          <option value="14x28">盤面: 14×28</option>
+        </select>
+        <select id="cpu-diff" class="select-ctl hidden">
+          <option value="easy">CPU: よわい</option>
+          <option value="normal" selected>CPU: ふつう</option>
+          <option value="hard">CPU: つよい</option>
+        </select>
+        <label class="btn" title="softdrops.mp3 / wav などを読み込み">
+          <span>🎵 BGM読込</span>
+          <input id="bgm-file" type="file" accept="audio/*" class="hidden" />
+        </label>
+        <button id="btn-bgm" type="button" class="btn">🎵 BGM: 未読込</button>
+        <input id="bgm-vol" type="range" min="0" max="100" value="45" class="vol-range" title="BGM音量" />
+        <button id="btn-sound" type="button" class="btn">🔊 SE</button>
+        <button id="btn-pause" type="button" class="btn">⏸ 停止</button>
+        <button id="btn-restart" type="button" class="btn btn-primary">↻ 開始</button>
+      </div>
+    </header>
+
+    <!-- Online Lobby Panel -->
+    <section id="online-panel" class="lobby-card hidden">
+      <div class="lobby-row" style="justify-content: space-between;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <strong>🌐 オンライン4人対戦ロビー</strong>
+          <span id="net-status" style="font-size:11px;color:var(--muted);">未接続</span>
+        </div>
+        <details style="font-size:11px;color:var(--muted);">
+          <summary style="cursor:pointer;">サーバーURL設定（itch.io等から接続する場合）</summary>
+          <div style="display:flex;gap:6px;margin-top:6px;">
+            <input id="server-url-input" type="text" class="input-txt" style="width:240px;" placeholder="空欄=現在のサーバー（例: https://xxx.onrender.com）" />
+            <button id="btn-reconnect" type="button" class="btn">接続</button>
+          </div>
+        </details>
+      </div>
+
+      <!-- Not in room -->
+      <div id="lobby-entry" class="lobby-row">
+        <input id="player-name" type="text" class="input-txt" style="width:130px;" maxlength="12" placeholder="あなたの名前" value="Player" />
+        <button id="btn-create-room" type="button" class="btn btn-primary">＋ ルーム作成</button>
+        <span style="color:var(--muted);">または</span>
+        <input id="join-code" type="text" class="input-txt mono" style="width:96px;" maxlength="4" placeholder="4桁コード" />
+        <button id="btn-join-room" type="button" class="btn">入室する</button>
+        <span id="lobby-error" style="color:var(--error);font-size:12px;font-weight:700;"></span>
+      </div>
+
+      <!-- Inside room -->
+      <div id="lobby-room" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="lobby-row" style="justify-content:space-between;">
+          <div class="lobby-row">
+            <span style="color:var(--muted);font-size:12px;">ルームコード:</span>
+            <span id="room-code-display" class="room-code-box">----</span>
+            <button id="btn-copy-code" type="button" class="btn">📋 コピー</button>
+            <span id="room-size-label" style="font-size:12px;color:var(--muted);">盤面: 12×24</span>
+          </div>
+          <div class="lobby-row">
+            <button id="btn-online-start" type="button" class="btn btn-primary hidden">▶ 対戦スタート</button>
+            <button id="btn-online-rematch" type="button" class="btn btn-primary hidden">↻ ロビーへ戻る</button>
+            <button id="btn-leave-room" type="button" class="btn btn-danger">退室</button>
+          </div>
+        </div>
+        <div id="room-players" class="player-chips"></div>
+      </div>
+    </section>
+
+    <main>
+      <!-- Boards Area -->
+      <section class="boards-section">
+        <div class="boards-stage">
+          <!-- Player 1 -->
+          <div class="board-col">
+            <div class="board-head">
+              <span><strong id="p1-name-label">PLAYER 1</strong> <span id="p1-alive-badge" class="hidden mono" style="font-size:11px;color:var(--muted);"></span></span>
+              <span id="p1-incoming" class="mono" style="color:var(--error);font-weight:800;"></span>
+            </div>
+            <div class="board-frame">
+              <canvas id="p1-canvas"></canvas>
+            </div>
+          </div>
+
+          <!-- Center VS -->
+          <div id="vs-center" class="vs-col hidden">
+            <div id="vs-label" style="font-weight:900;color:var(--muted);letter-spacing:0.12em;">VS</div>
+            <div class="vs-next-box">
+              <div style="font-size:10px;color:var(--muted);margin-bottom:4px;">NEXT</div>
+              <canvas id="vs-next-canvas" width="52" height="52" style="margin:0 auto;border-radius:4px;border:1px solid var(--border);"></canvas>
+            </div>
+            <div id="vs-banner" class="vs-banner hidden"></div>
+          </div>
+
+          <!-- Opponents (CPUs or Online Peers, up to 3) -->
+          <div id="peers-group" class="peers-group hidden">
+            <div id="peer0-wrap" class="board-col">
+              <div class="board-head">
+                <strong id="peer0-name" style="color:var(--muted);">CPU 1</strong>
+                <span id="peer0-incoming" class="mono" style="color:var(--warning);font-weight:800;"></span>
+              </div>
+              <div class="board-frame">
+                <canvas id="peer0-canvas"></canvas>
+                <div id="peer0-ko" class="ko-mask hidden"><span>K.O.</span><small id="peer0-rank"></small></div>
+              </div>
+            </div>
+
+            <div id="peer1-wrap" class="board-col hidden">
+              <div class="board-head">
+                <strong id="peer1-name" style="color:var(--muted);">CPU 2</strong>
+                <span id="peer1-incoming" class="mono" style="color:var(--warning);font-weight:800;"></span>
+              </div>
+              <div class="board-frame">
+                <canvas id="peer1-canvas"></canvas>
+                <div id="peer1-ko" class="ko-mask hidden"><span>K.O.</span><small id="peer1-rank"></small></div>
+              </div>
+            </div>
+
+            <div id="peer2-wrap" class="board-col hidden">
+              <div class="board-head">
+                <strong id="peer2-name" style="color:var(--muted);">CPU 3</strong>
+                <span id="peer2-incoming" class="mono" style="color:var(--warning);font-weight:800;"></span>
+              </div>
+              <div class="board-frame">
+                <canvas id="peer2-canvas"></canvas>
+                <div id="peer2-ko" class="ko-mask hidden"><span>K.O.</span><small id="peer2-rank"></small></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Shared Overlay -->
+          <div id="overlay" class="overlay">
+            <div id="overlay-badge" class="ov-badge">SOLO MODE</div>
+            <h2 id="overlay-title">MEGA CHAIN 12×24</h2>
+            <p id="overlay-sub">2×2大マス起爆で周囲12マス爆破＋同色1マスが導火線のように十字連鎖！大マス4個で4×4大大マス！</p>
+            <div id="overlay-standings" class="standings-list hidden"></div>
+            <div id="overlay-stats" class="ov-stats hidden">
+              <div><div style="font-size:10px;color:#cbd5e1;">SCORE</div><div id="ov-score" class="mono" style="font-weight:800;font-size:14px;">0</div></div>
+              <div><div style="font-size:10px;color:#cbd5e1;">MAX CHAIN</div><div id="ov-chain" class="mono" style="font-weight:800;font-size:14px;">0</div></div>
+              <div style="grid-column:span 2;border-top:1px solid rgba(255,255,255,0.15);padding-top:6px;">
+                <div style="font-size:10px;color:#cbd5e1;">送信お邪魔合計</div>
+                <div id="ov-garbage" class="mono" style="font-weight:800;font-size:14px;color:#fcd34d;">0 マス</div>
+              </div>
+            </div>
+            <button id="btn-start" type="button" class="btn btn-primary" style="padding:8px 20px;">▶ ゲームスタート</button>
+          </div>
+        </div>
+
+        <!-- Mobile Touch Controls -->
+        <div class="touch-pad">
+          <button data-act="left">◀</button>
+          <button data-act="rotL">↺</button>
+          <button data-act="down">▼</button>
+          <button data-act="rotR">↻</button>
+          <button data-act="right">▶</button>
+          <button data-act="drop" class="drop-btn">⏬ ハードドロップ</button>
+        </div>
+      </section>
+
+      <!-- Side Info Panel -->
+      <aside>
+        <div class="grid2">
+          <div class="card" style="display:flex;flex-direction:column;align-items:center;">
+            <div class="card-title" style="width:100%;"><span>NEXT</span><span>2×2</span></div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <canvas id="next1-canvas" width="52" height="52" style="border-radius:4px;border:1px solid var(--border);"></canvas>
+              <canvas id="next2-canvas" width="40" height="40" style="border-radius:4px;border:1px solid var(--border);opacity:0.75;"></canvas>
+            </div>
+          </div>
+
+          <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div class="card-title" style="margin-bottom:2px;">SCORE</div>
+              <div id="ui-score" class="mono" style="font-size:18px;font-weight:800;">0</div>
+            </div>
+            <div style="border-top:1px solid var(--border);padding-top:4px;display:flex;justify-content:space-between;font-size:11px;">
+              <span style="color:var(--muted);">BEST</span>
+              <span id="ui-best" class="mono" style="font-weight:700;">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>連鎖 ＆ お邪魔攻撃</span>
+            <span id="ui-level" class="mono" style="padding:1px 6px;border-radius:4px;background:var(--bg);border:1px solid var(--border);color:var(--fg);">LV 1</span>
+          </div>
+          <div class="grid3">
+            <div class="stat-box"><div class="lbl">直近連鎖</div><div id="ui-last-chain" class="val">0</div></div>
+            <div class="stat-box"><div class="lbl">最大連鎖</div><div id="ui-max-chain" class="val">0</div></div>
+            <div class="stat-box"><div class="lbl">送信お邪魔</div><div id="ui-garbage" class="val" style="color:var(--warning);">0</div></div>
+          </div>
+          <div id="ui-chain-banner" class="chain-banner hidden"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>盤面の状況</span>
+            <span class="mono">落下: <strong id="ui-drops" style="color:var(--fg);">0</strong></span>
+          </div>
+          <div class="grid2" style="margin-bottom:6px;">
+            <div class="stat-box" style="display:flex;justify-content:space-between;padding:5px 8px;">
+              <span class="lbl">大マス</span><span id="ui-big-count" class="mono" style="font-weight:800;">0</span>
+            </div>
+            <div class="stat-box" style="display:flex;justify-content:space-between;padding:5px 8px;">
+              <span class="lbl">大大マス</span><span id="ui-mega-count" class="mono" style="font-weight:800;">0</span>
+            </div>
+          </div>
+          <div id="ui-mega-timers" style="font-size:11px;color:var(--muted);">大大マスなし（大マス2×2で合体）</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">操作方法</div>
+          <div class="grid2" style="font-size:11.5px;color:var(--muted);">
+            <div><span class="kbd">←</span> <span class="kbd">→</span> 移動</div>
+            <div><span class="kbd">↓</span> 高速落下</div>
+            <div><span class="kbd">↑</span> <span class="kbd">X</span> 右回転</div>
+            <div><span class="kbd">Z</span> <span class="kbd">Q</span> 左回転</div>
+            <div style="grid-column:span 2;"><span class="kbd">Space</span> 即落下 / <span class="kbd">P</span> 一時停止</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">ルール早見表</div>
+          <ul class="rules-list">
+            <li><strong>大マス (2×2)</strong>：同色を四角く並べて合体。上から同色を当てると周囲12マス爆破！</li>
+            <li><strong>導火線連鎖</strong>：大マスと繋がる同色1マスは<strong>太い線</strong>で表示され、上下左右4マスを十字連鎖爆破！</li>
+            <li><strong>大大マス (4×4)</strong>：大マス4個で合体。<strong>5手後</strong>に周囲8×8大爆発＆お邪魔<strong>×3倍</strong>（導火線なし）。</li>
+            <li><strong>お邪魔均等分配</strong>：残りの相手全員に均等割り（端数消滅）。ランダム<strong>2色</strong>の通常パーツが下からせり上がります。</li>
+            <li><strong>敗北条件</strong>：<span id="rule-gameover-row">25</span>段目（赤点線より上）に留まると終了。</li>
+          </ul>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Socket.IO Client (auto-served by server.js on same origin) -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    (() => {
+      // =========================================================
+      // Dynamic Board Size & Constants
+      // =========================================================
+      let COLS = 12;
+      let PLAY_ROWS = 24;
+      const BUFFER_ROWS = 2;
+      let TOTAL_ROWS = PLAY_ROWS + BUFFER_ROWS;
+      const LOCK_DELAY = 350;
+
+      const COLORS = [
+        { name: 'Red',    fill: '#ef4444', light: '#fca5a5', dark: '#991b1b', symbol: '●' },
+        { name: 'Blue',   fill: '#3b82f6', light: '#93c5fd', dark: '#1e40af', symbol: '▲' },
+        { name: 'Green',  fill: '#22c55e', light: '#86efac', dark: '#166534', symbol: '■' },
+        { name: 'Yellow', fill: '#eab308', light: '#fef08a', dark: '#854d0e', symbol: '◆' },
+      ];
+
+      // =========================================================
+      // SoundFX ("パッ" / "ドン" / "ドカーン" + Escalating Chain Chords)
+      // =========================================================
+      class SoundFX {
+        constructor() {
+          this.enabled = true;
+          this.ctx = null;
+          this.noiseBuffer = null;
+        }
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+          if (this.ctx && !this.noiseBuffer) {
+            const len = this.ctx.sampleRate * 1.0;
+            const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+            this.noiseBuffer = buf;
+          }
+        }
+        tone(freq, dur = 0.08, type = 'sine', vol = 0.11, slideTo = null, delay = 0) {
+          if (!this.enabled) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime + delay;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(Math.max(20, freq), now);
+          if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.01);
+        }
+        noise(dur = 0.12, filterType = 'bandpass', freqStart = 1200, freqEnd = 400, vol = 0.14, q = 1.2, delay = 0) {
+          if (!this.enabled) return;
+          this.init();
+          if (!this.ctx || !this.noiseBuffer) return;
+          const now = this.ctx.currentTime + delay;
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = filterType;
+          filter.Q.setValueAtTime(q, now);
+          filter.frequency.setValueAtTime(Math.max(30, freqStart), now);
+          filter.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + dur);
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.005);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          src.start(now);
+          src.stop(now + dur + 0.01);
+        }
+        move() { this.tone(240, 0.03, 'triangle', 0.045); }
+        rotate() { this.tone(420, 0.045, 'sine', 0.06, 560); }
+        drop() { this.tone(180, 0.06, 'triangle', 0.09, 95); }
+        mergeBig() {
+          this.tone(440, 0.08, 'sine', 0.09, 660);
+          this.tone(660, 0.1, 'sine', 0.09, 880, 0.055);
+        }
+        mergeMega() {
+          this.tone(330, 0.12, 'sawtooth', 0.08, 660);
+          this.tone(550, 0.15, 'sawtooth', 0.08, 990, 0.08);
+          this.tone(880, 0.24, 'triangle', 0.12, 1320, 0.16);
+        }
+        fuse(step, chain = 1) {
+          const pitch = Math.min(540 + step * 52 + (chain - 1) * 55, 1450);
+          this.noise(0.055, 'bandpass', 2200, 950, 0.13, 1.5);
+          this.tone(pitch, 0.065, 'sine', 0.11, pitch * 1.45);
+          if (chain >= 2 || step >= 3) {
+            this.tone(pitch * 1.5, 0.075, 'triangle', 0.06, pitch * 1.9, 0.015);
+          }
+        }
+        playChainFlourish(chain) {
+          const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0];
+          const root = scale[Math.min(Math.max(0, chain - 1), scale.length - 4)];
+          if (chain === 1) {
+            this.tone(root * 1.5, 0.14, 'triangle', 0.08, root * 1.52, 0.02);
+            return;
+          }
+          if (chain === 2) {
+            this.tone(root, 0.2, 'triangle', 0.09, null, 0.02);
+            this.tone(root * 1.5, 0.24, 'sine', 0.1, null, 0.055);
+            return;
+          }
+          if (chain === 3) {
+            [root, root * 1.25, root * 1.5, root * 2.0].forEach((f, i) => {
+              this.tone(f, 0.26, i % 2 === 0 ? 'triangle' : 'sine', 0.09, null, 0.02 + i * 0.042);
+            });
+            return;
+          }
+          const chord = [root, root * 1.25, root * 1.5, root * 1.875, root * 2.0];
+          if (chain >= 5) chord.push(root * 2.5, root * 3.0);
+          chord.forEach((f, i) => {
+            const d = 0.015 + i * 0.036;
+            this.tone(f, 0.34, 'triangle', 0.085, null, d);
+            this.tone(f * 2, 0.28, 'sine', 0.045, null, d + 0.02);
+          });
+          if (chain >= 5) {
+            this.tone(root * 2.0, 0.42, 'sine', 0.07, root * 2.02, 0.22);
+            this.tone(root * 3.0, 0.45, 'sine', 0.055, root * 3.03, 0.27);
+          }
+        }
+        explode(chain, isMega) {
+          if (isMega) {
+            this.tone(125, 0.58, 'sine', 0.32, 26);
+            this.tone(82, 0.48, 'triangle', 0.2, 24, 0.02);
+            this.noise(0.62, 'lowpass', 1400, 110, 0.26, 0.8);
+            this.noise(0.32, 'bandpass', 2400, 380, 0.15, 0.9, 0.04);
+            this.tone(240, 0.34, 'sawtooth', 0.09, 65, 0.02);
+            this.playChainFlourish(Math.max(chain + 2, 4));
+          } else {
+            this.tone(165, 0.24, 'sine', 0.26, 42);
+            this.tone(110, 0.16, 'triangle', 0.14, 38);
+            this.noise(0.2, 'lowpass', 820, 140, 0.19, 1.0);
+            this.playChainFlourish(chain);
+          }
+        }
+        garbageRise() { this.tone(110, 0.16, 'square', 0.075, 175); }
+        gameOver() {
+          this.tone(320, 0.16, 'sawtooth', 0.1, 220);
+          this.tone(220, 0.2, 'sawtooth', 0.1, 130, 0.16);
+          this.tone(130, 0.32, 'sawtooth', 0.1, 70, 0.34);
+        }
+      }
+      const sfx = new SoundFX();
+
+      // =========================================================
+      // Helpers
+      // =========================================================
+      function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+      function generatePieceColors() {
+        const pairColor = Math.floor(Math.random() * COLORS.length);
+        const others = [];
+        for (let i = 0; i < COLORS.length; i++) if (i !== pairColor) others.push(i);
+        const c3 = others[Math.floor(Math.random() * others.length)];
+        const c4 = others[Math.floor(Math.random() * others.length)];
+        const arr = [pairColor, pairColor, c3, c4];
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function calculateChainGarbage(chainCount, clearedCells, hasMegaInChain) {
+        if (chainCount <= 0) return 0;
+        const chainBase = Math.round(2 * chainCount * chainCount);
+        const clearBonus = Math.floor(clearedCells / 10);
+        let total = chainBase + clearBonus;
+        if (hasMegaInChain) total *= 3;
+        return total;
+      }
+
+      // =========================================================
+      // BoardEngine Class (Local Player, CPU, or Remote Mirror)
+      // =========================================================
+      class BoardEngine {
+        constructor(id, canvasEl, isCPU = false) {
+          this.id = id;
+          this.canvas = canvasEl;
+          this.ctx = canvasEl.getContext('2d');
+          this.isCPU = isCPU;
+          this.isRemote = false;
+          this.cellSize = 16;
+          this.reset();
+        }
+
+        reset() {
+          this.nextBlockId = 1;
+          this.grid = Array.from({ length: TOTAL_ROWS }, () => Array(COLS).fill(null));
+          this.status = 'idle';
+          this.currentPiece = null;
+          this.nextQueue = [];
+          this.score = 0;
+          this.dropsCount = 0;
+          this.lastChain = 0;
+          this.maxChain = 0;
+          this.totalGarbageSent = 0;
+          this.incomingGarbage = 0;
+          this.overflowedByRise = false;
+          this.fallTimer = 0;
+          this.lockTimer = 0;
+          this.effects = [];
+          this.flashCells = [];
+          this.screenShake = 0;
+          this.cpuPlan = null;
+          this.cpuActionTimer = 0;
+        }
+
+        resize(cellSize) {
+          this.cellSize = cellSize;
+          const dpr = window.devicePixelRatio || 1;
+          const w = COLS * cellSize;
+          const h = TOTAL_ROWS * cellSize;
+          this.canvas.style.width = w + 'px';
+          this.canvas.style.height = h + 'px';
+          this.canvas.width = Math.round(w * dpr);
+          this.canvas.height = Math.round(h * dpr);
+          this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        exportSnapshot() {
+          const blocks = this.getUniqueBlocks().map((b) => [
+            b.type === 'single' ? 0 : b.type === 'big' ? 1 : 2,
+            b.color,
+            b.rootR,
+            b.rootC,
+            b.size,
+            b.countdown || 0,
+          ]);
+          return {
+            blocks,
+            piece: this.currentPiece ? [this.currentPiece.r, this.currentPiece.c, ...this.currentPiece.cells] : null,
+            score: this.score,
+            incomingGarbage: this.incomingGarbage,
+          };
+        }
+
+        importSnapshot(snap) {
+          if (!snap) return;
+          this.grid = Array.from({ length: TOTAL_ROWS }, () => Array(COLS).fill(null));
+          let id = 1;
+          for (const item of snap.blocks || []) {
+            const [tCode, color, rootR, rootC, size, countdown] = item;
+            const blk = {
+              id: id++,
+              type: tCode === 0 ? 'single' : tCode === 1 ? 'big' : 'mega',
+              color,
+              rootR,
+              rootC,
+              size,
+              countdown,
+            };
+            this.placeBlock(blk);
+          }
+          if (snap.piece) {
+            this.currentPiece = {
+              r: snap.piece[0],
+              c: snap.piece[1],
+              cells: [snap.piece[2], snap.piece[3], snap.piece[4], snap.piece[5]],
+            };
+          } else {
+            this.currentPiece = null;
+          }
+          this.score = snap.score || 0;
+          this.incomingGarbage = snap.incomingGarbage || 0;
+        }
+
+        start() {
+          this.reset();
+          this.status = 'playing';
+          this.spawnPiece();
+        }
+
+        spawnPiece() {
+          while (this.nextQueue.length < 3) this.nextQueue.push(generatePieceColors());
+          const cells = this.nextQueue.shift();
+          this.currentPiece = { r: 0, c: Math.floor(COLS / 2) - 1, cells };
+          this.fallTimer = 0;
+          this.lockTimer = 0;
+          this.cpuPlan = null;
+          if (!this.canPlace(this.currentPiece.r, this.currentPiece.c)) {
+            this.status = 'gameover';
+            this.currentPiece = null;
+            onBoardGameOver(this);
+            return;
+          }
+          if (this.isCPU) this.cpuPlan = this.computeCPUPlan();
+        }
+
+        canPlace(r, c) {
+          for (let dr = 0; dr < 2; dr++) {
+            for (let dc = 0; dc < 2; dc++) {
+              const nr = r + dr;
+              const nc = c + dc;
+              if (nc < 0 || nc >= COLS || nr < 0 || nr >= TOTAL_ROWS) return false;
+              if (this.grid[nr][nc] !== null) return false;
+            }
+          }
+          return true;
+        }
+
+        move(dr, dc, playSound = true) {
+          if (this.status !== 'playing' || !this.currentPiece) return false;
+          if (this.canPlace(this.currentPiece.r + dr, this.currentPiece.c + dc)) {
+            this.currentPiece.r += dr;
+            this.currentPiece.c += dc;
+            if (dc !== 0) {
+              if (playSound && !this.isCPU) sfx.move();
+              this.lockTimer = 0;
+            }
+            return true;
+          }
+          return false;
+        }
+
+        rotate(dir, playSound = true) {
+          if (this.status !== 'playing' || !this.currentPiece) return;
+          const [tl, tr, bl, br] = this.currentPiece.cells;
+          this.currentPiece.cells = dir === 1 ? [bl, tl, br, tr] : [tr, br, tl, bl];
+          if (playSound && !this.isCPU) sfx.rotate();
+        }
+
+        hardDrop() {
+          if (this.status !== 'playing' || !this.currentPiece) return;
+          let dropped = 0;
+          while (this.canPlace(this.currentPiece.r + 1, this.currentPiece.c)) {
+            this.currentPiece.r++;
+            dropped++;
+          }
+          this.score += dropped;
+          if (!this.isCPU) sfx.drop();
+          this.lockCurrentPiece();
+        }
+
+        getGhostRow() {
+          if (!this.currentPiece) return 0;
+          let gr = this.currentPiece.r;
+          while (this.canPlace(gr + 1, this.currentPiece.c)) gr++;
+          return gr;
+        }
+
+        getDropInterval() {
+          const level = Math.floor(this.dropsCount / 20) + 1;
+          return Math.max(75, Math.round((620 - (level - 1) * 45) / 1.5));
+        }
+
+        placeBlock(block) {
+          for (let dr = 0; dr < block.size; dr++) {
+            for (let dc = 0; dc < block.size; dc++) {
+              const rr = block.rootR + dr;
+              const cc = block.rootC + dc;
+              if (rr >= 0 && rr < TOTAL_ROWS && cc >= 0 && cc < COLS) {
+                this.grid[rr][cc] = block;
+              }
+            }
+          }
+        }
+
+        removeBlock(block) {
+          for (let dr = 0; dr < block.size; dr++) {
+            for (let dc = 0; dc < block.size; dc++) {
+              const rr = block.rootR + dr;
+              const cc = block.rootC + dc;
+              if (rr >= 0 && rr < TOTAL_ROWS && cc >= 0 && cc < COLS && this.grid[rr][cc] === block) {
+                this.grid[rr][cc] = null;
+              }
+            }
+          }
+        }
+
+        getUniqueBlocks(filterType = null) {
+          const seen = new Set();
+          const list = [];
+          for (let r = 0; r < TOTAL_ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              const b = this.grid[r][c];
+              if (b && !seen.has(b.id)) {
+                seen.add(b.id);
+                if (!filterType || b.type === filterType) list.push(b);
+              }
+            }
+          }
+          return list;
+        }
+
+        applyGravity(initialMovedIds = new Set()) {
+          const moved = new Set(initialMovedIds);
+          let anyMoved = true;
+          while (anyMoved) {
+            anyMoved = false;
+            for (let r = TOTAL_ROWS - 2; r >= 0; r--) {
+              for (let c = 0; c < COLS; c++) {
+                const b = this.grid[r][c];
+                if (!b || b.rootR !== r || b.rootC !== c) continue;
+                const bottomR = b.rootR + b.size;
+                if (bottomR >= TOTAL_ROWS) continue;
+                let canFall = true;
+                for (let dc = 0; dc < b.size; dc++) {
+                  if (this.grid[bottomR][b.rootC + dc] !== null) {
+                    canFall = false;
+                    break;
+                  }
+                }
+                if (canFall) {
+                  this.removeBlock(b);
+                  b.rootR += 1;
+                  this.placeBlock(b);
+                  moved.add(b.id);
+                  anyMoved = true;
+                }
+              }
+            }
+          }
+          return moved;
+        }
+
+        checkAndApplyMerges() {
+          let mergedBig = 0;
+          let mergedMega = 0;
+          for (let r = TOTAL_ROWS - 2; r >= 0; r--) {
+            for (let c = 0; c <= COLS - 2; c++) {
+              const b00 = this.grid[r][c], b01 = this.grid[r][c + 1];
+              const b10 = this.grid[r + 1][c], b11 = this.grid[r + 1][c + 1];
+              if (
+                b00 && b01 && b10 && b11 &&
+                b00.type === 'single' && b01.type === 'single' &&
+                b10.type === 'single' && b11.type === 'single' &&
+                b00.color === b01.color && b00.color === b10.color && b00.color === b11.color
+              ) {
+                const big = { id: this.nextBlockId++, type: 'big', color: b00.color, rootR: r, rootC: c, size: 2 };
+                this.placeBlock(big);
+                mergedBig++;
+                this.addRing(c + 1, r + 1, 2.2, COLORS[big.color].light);
+              }
+            }
+          }
+          for (let r = TOTAL_ROWS - 4; r >= 0; r--) {
+            for (let c = 0; c <= COLS - 4; c++) {
+              const tl = this.grid[r][c], tr = this.grid[r][c + 2];
+              const bl = this.grid[r + 2][c], br = this.grid[r + 2][c + 2];
+              if (
+                tl && tr && bl && br &&
+                tl.type === 'big' && tr.type === 'big' && bl.type === 'big' && br.type === 'big' &&
+                tl.rootR === r && tl.rootC === c && tr.rootR === r && tr.rootC === c + 2 &&
+                bl.rootR === r + 2 && bl.rootC === c && br.rootR === r + 2 && br.rootC === c + 2
+              ) {
+                const mega = { id: this.nextBlockId++, type: 'mega', color: -1, rootR: r, rootC: c, size: 4, countdown: 5, justCreated: true };
+                this.placeBlock(mega);
+                mergedMega++;
+                this.addRing(c + 2, r + 2, 4.5, '#fbbf24');
+                this.addText(c + 2, r + 1.5, '大大マス!', '#fbbf24', 13);
+              }
+            }
+          }
+          if (!this.isCPU) {
+            if (mergedMega > 0) sfx.mergeMega();
+            else if (mergedBig > 0) sfx.mergeBig();
+          }
+          return { mergedBig, mergedMega };
+        }
+
+        findTopTriggeredBigs(movedIds) {
+          const triggered = new Map();
+          for (let r = 0; r < TOTAL_ROWS - 1; r++) {
+            for (let c = 0; c < COLS; c++) {
+              const top = this.grid[r][c];
+              if (!top || !movedIds.has(top.id) || top.color < 0) continue;
+              if (r !== top.rootR + top.size - 1) continue;
+              const below = this.grid[r + 1][c];
+              if (below && below.type === 'big' && below.color === top.color) {
+                triggered.set(below.id, below);
+              }
+            }
+          }
+          return Array.from(triggered.values());
+        }
+
+        dedupeExisting(blocks) {
+          const seen = new Set();
+          const out = [];
+          for (const b of blocks) {
+            if (!b || seen.has(b.id)) continue;
+            if (this.grid[b.rootR] && this.grid[b.rootR][b.rootC] === b) {
+              seen.add(b.id);
+              out.push(b);
+            }
+          }
+          return out;
+        }
+
+        riseIncomingGarbage() {
+          if (this.incomingGarbage <= 0) return;
+          const toAdd = Math.min(this.incomingGarbage, COLS * 3);
+          this.incomingGarbage -= toAdd;
+          const colorPool = [0, 1, 2, 3];
+          for (let i = colorPool.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [colorPool[i], colorPool[j]] = [colorPool[j], colorPool[i]];
+          }
+          const c1 = colorPool[0], c2 = colorPool[1];
+          const rowsToRise = Math.ceil(toAdd / COLS);
+
+          const allBlocks = this.getUniqueBlocks();
+          this.grid = Array.from({ length: TOTAL_ROWS }, () => Array(COLS).fill(null));
+          for (const b of allBlocks) {
+            b.rootR -= rowsToRise;
+            if (b.rootR < BUFFER_ROWS) this.overflowedByRise = true;
+            if (b.rootR + b.size > 0) this.placeBlock(b);
+          }
+
+          let remaining = toAdd;
+          for (let r = TOTAL_ROWS - 1; r >= TOTAL_ROWS - rowsToRise; r--) {
+            const cols = Array.from({ length: COLS }, (_, i) => i);
+            if (remaining < COLS) {
+              for (let i = cols.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [cols[i], cols[j]] = [cols[j], cols[i]];
+              }
+            }
+            const count = Math.min(remaining, COLS);
+            for (let i = 0; i < count; i++) {
+              const col = cols[i];
+              const color = Math.random() < 0.5 ? c1 : c2;
+              const blk = { id: this.nextBlockId++, type: 'single', color, rootR: r, rootC: col, size: 1 };
+              this.placeBlock(blk);
+              this.flashCells.push({ r, c: col, color: COLORS[color].light, alpha: 0.75 });
+            }
+            remaining -= count;
+          }
+          this.applyGravity();
+          if (!this.isCPU) sfx.garbageRise();
+          this.screenShake = Math.max(this.screenShake, 4.5);
+        }
+
+        async lockCurrentPiece() {
+          if (!this.currentPiece) return;
+          this.status = 'resolving';
+          this.overflowedByRise = false;
+
+          const placedIds = new Set();
+          const { r, c, cells } = this.currentPiece;
+          const offsets = [[0, 0, cells[0]], [0, 1, cells[1]], [1, 0, cells[2]], [1, 1, cells[3]]];
+          for (const [dr, dc, color] of offsets) {
+            const blk = { id: this.nextBlockId++, type: 'single', color, rootR: r + dr, rootC: c + dc, size: 1 };
+            this.placeBlock(blk);
+            placedIds.add(blk.id);
+          }
+          this.currentPiece = null;
+          this.dropsCount++;
+
+          let movedIds = this.applyGravity(placedIds);
+          let detonateQueue = this.findTopTriggeredBigs(movedIds);
+
+          const mergeRes = this.checkAndApplyMerges();
+          if (mergeRes.mergedBig > 0 || mergeRes.mergedMega > 0) {
+            this.applyGravity();
+            await sleep(125);
+          }
+
+          for (const m of this.getUniqueBlocks('mega')) {
+            if (m.justCreated) m.justCreated = false;
+            else {
+              m.countdown -= 1;
+              if (m.countdown <= 0) detonateQueue.push(m);
+            }
+          }
+
+          detonateQueue = this.dedupeExisting(detonateQueue);
+          let chainCount = 0;
+          let fuseStep = 0;
+          let totalCleared = 0;
+          let hasMegaInChain = false;
+
+          while (detonateQueue.length > 0 && globalState === 'playing') {
+            const hasMajor = detonateQueue.some((b) => b.type === 'big' || b.type === 'mega');
+            if (hasMajor) { chainCount++; fuseStep = 0; }
+            else { fuseStep++; }
+
+            const nextWaveMap = new Map();
+            const cellsToClear = new Set();
+            let stepHasMega = false;
+            const currentStepIds = new Set(detonateQueue.map((b) => b.id));
+
+            for (const blk of detonateQueue) {
+              if (blk.type === 'big') {
+                const rMin = Math.max(0, blk.rootR - 1), rMax = Math.min(TOTAL_ROWS - 1, blk.rootR + 2);
+                const cMin = Math.max(0, blk.rootC - 1), cMax = Math.min(COLS - 1, blk.rootC + 2);
+                this.addRing(blk.rootC + 1, blk.rootR + 1, 3.2, COLORS[blk.color].fill);
+                for (let rr = rMin; rr <= rMax; rr++) {
+                  for (let cc = cMin; cc <= cMax; cc++) {
+                    cellsToClear.add(`${rr},${cc}`);
+                    const target = this.grid[rr][cc];
+                    if (target && !currentStepIds.has(target.id)) {
+                      if (target.type === 'big' || target.type === 'mega') nextWaveMap.set(target.id, target);
+                      else if (target.type === 'single' && target.color === blk.color) nextWaveMap.set(target.id, target);
+                    }
+                  }
+                }
+              } else if (blk.type === 'mega') {
+                stepHasMega = true;
+                hasMegaInChain = true;
+                const rMin = Math.max(0, blk.rootR - 2), rMax = Math.min(TOTAL_ROWS - 1, blk.rootR + 5);
+                const cMin = Math.max(0, blk.rootC - 2), cMax = Math.min(COLS - 1, blk.rootC + 5);
+                this.addRing(blk.rootC + 2, blk.rootR + 2, 6.5, '#fbbf24');
+                this.screenShake = Math.max(this.screenShake, 8);
+                for (let rr = rMin; rr <= rMax; rr++) {
+                  for (let cc = cMin; cc <= cMax; cc++) {
+                    cellsToClear.add(`${rr},${cc}`);
+                    const target = this.grid[rr][cc];
+                    if (target && !currentStepIds.has(target.id) && (target.type === 'big' || target.type === 'mega')) {
+                      nextWaveMap.set(target.id, target);
+                    }
+                  }
+                }
+              } else if (blk.type === 'single') {
+                const cross = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]];
+                this.addRing(blk.rootC + 0.5, blk.rootR + 0.5, 1.4, COLORS[blk.color].light);
+                for (const [dr, dc] of cross) {
+                  const rr = blk.rootR + dr, cc = blk.rootC + dc;
+                  if (rr < 0 || rr >= TOTAL_ROWS || cc < 0 || cc >= COLS) continue;
+                  cellsToClear.add(`${rr},${cc}`);
+                  const target = this.grid[rr][cc];
+                  if (target && !currentStepIds.has(target.id)) {
+                    if (target.type === 'big' || target.type === 'mega') nextWaveMap.set(target.id, target);
+                    else if (target.type === 'single' && target.color === blk.color) nextWaveMap.set(target.id, target);
+                  }
+                }
+              }
+            }
+
+            let stepCleared = 0;
+            for (const blk of detonateQueue) {
+              this.removeBlock(blk);
+              stepCleared += blk.size * blk.size;
+            }
+            for (const key of cellsToClear) {
+              const [rr, cc] = key.split(',').map(Number);
+              const target = this.grid[rr][cc];
+              this.flashCells.push({
+                r: rr,
+                c: cc,
+                color: stepHasMega ? '#fbbf24' : hasMajor ? '#ffffff' : COLORS[detonateQueue[0].color]?.light || '#ffffff',
+                alpha: hasMajor ? 0.9 : 0.78,
+              });
+              if (target && !nextWaveMap.has(target.id)) {
+                this.removeBlock(target);
+                stepCleared += target.size * target.size;
+              }
+            }
+
+            totalCleared += stepCleared;
+            this.score += stepCleared * (hasMajor ? 50 : 35) * Math.max(1, chainCount) * (stepHasMega ? 3 : 1);
+
+            if (hasMajor) {
+              if (!this.isCPU || stepHasMega) sfx.explode(chainCount, stepHasMega);
+              this.screenShake = Math.max(this.screenShake, Math.min(3 + chainCount * 1.4, 8));
+              const anchor = detonateQueue.find((b) => b.type !== 'single') || detonateQueue[0];
+              this.addText(
+                anchor.rootC + anchor.size / 2,
+                Math.max(4, anchor.rootR),
+                stepHasMega ? `MEGA! ${chainCount}連鎖` : `${chainCount} CHAIN!`,
+                stepHasMega ? '#fbbf24' : '#38bdf8',
+                stepHasMega ? 14 : 12
+              );
+            } else {
+              if (!this.isCPU) sfx.fuse(fuseStep, chainCount);
+              this.screenShake = Math.max(this.screenShake, 1.8);
+            }
+
+            updateAllUI();
+            if (!this.isCPU && gameMode === 'online') syncOnlineBoard(true);
+            await sleep(stepHasMega ? 375 : hasMajor ? 265 : 110);
+
+            if (nextWaveMap.size > 0) {
+              detonateQueue = this.dedupeExisting(Array.from(nextWaveMap.values()));
+            } else {
+              const fellIds = this.applyGravity();
+              const newlyTriggered = this.findTopTriggeredBigs(fellIds);
+              const m2 = this.checkAndApplyMerges();
+              if (m2.mergedBig > 0 || m2.mergedMega > 0) {
+                this.applyGravity();
+                await sleep(125);
+              }
+              detonateQueue = this.dedupeExisting(newlyTriggered);
+              if (detonateQueue.length > 0) await sleep(160);
+            }
+          }
+
+          if (globalState !== 'playing') return;
+
+          if (chainCount > 0) {
+            this.lastChain = chainCount;
+            if (chainCount > this.maxChain) this.maxChain = chainCount;
+            let sent = calculateChainGarbage(chainCount, totalCleared, hasMegaInChain);
+            if (this.incomingGarbage > 0) {
+              const countered = Math.min(this.incomingGarbage, sent);
+              this.incomingGarbage -= countered;
+              sent -= countered;
+            }
+            this.totalGarbageSent += sent;
+            onChainFinished(this, chainCount, sent, hasMegaInChain);
+          } else if (this.incomingGarbage > 0) {
+            this.riseIncomingGarbage();
+            await sleep(100);
+          }
+
+          updateAllUI();
+          if (!this.isCPU && gameMode === 'online') syncOnlineBoard(true);
+
+          if (this.overflowedByRise || this.checkOverflow()) {
+            this.status = 'gameover';
+            onBoardGameOver(this);
+            return;
+          }
+
+          this.status = 'playing';
+          this.spawnPiece();
+          updateAllUI();
+        }
+
+        checkOverflow() {
+          for (let r = 0; r < BUFFER_ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              if (this.grid[r][c] !== null) return true;
+            }
+          }
+          return false;
+        }
+
+        computeCPUPlan() {
+          if (!this.currentPiece) return null;
+          const diff = cpuDiffSelect.value;
+          const mistakeChance = diff === 'easy' ? 0.45 : diff === 'normal' ? 0.16 : 0.03;
+          if (Math.random() < mistakeChance) {
+            return { targetC: Math.floor(Math.random() * (COLS - 1)), targetRot: Math.floor(Math.random() * 4) };
+          }
+          const colHeight = new Array(COLS).fill(TOTAL_ROWS);
+          for (let c = 0; c < COLS; c++) {
+            for (let r = 0; r < TOTAL_ROWS; r++) {
+              if (this.grid[r][c] !== null) { colHeight[c] = r; break; }
+            }
+          }
+          let bestScore = -Infinity;
+          let bestPlan = { targetC: Math.floor(COLS / 2) - 1, targetRot: 0 };
+          let simCells = [...this.currentPiece.cells];
+          for (let rot = 0; rot < 4; rot++) {
+            const [tl, tr, bl, br] = simCells;
+            for (let c = 0; c <= COLS - 2; c++) {
+              const rL = colHeight[c] - 1, rR = colHeight[c + 1] - 1;
+              if (rL < BUFFER_ROWS + 1 || rR < BUFFER_ROWS + 1) continue;
+              let s = (rL + rR) * 1.4 - Math.abs(rL - rR) * 3;
+              const belowL = rL + 1 < TOTAL_ROWS ? this.grid[rL + 1][c] : null;
+              const belowR = rR + 1 < TOTAL_ROWS ? this.grid[rR + 1][c + 1] : null;
+              if (belowL && belowL.type === 'big' && belowL.color === bl) s += diff === 'hard' ? 125 : 80;
+              if (belowR && belowR.type === 'big' && belowR.color === br) s += diff === 'hard' ? 125 : 80;
+              if (belowL && belowL.type === 'single' && belowL.color === bl) s += 28;
+              if (belowR && belowR.type === 'single' && belowR.color === br) s += 28;
+              if (bl === br && rL === rR) s += 24;
+              if (tl === bl) s += 16;
+              if (tr === br) s += 16;
+              if (c > 0 && this.grid[rL][c - 1]?.type === 'single' && this.grid[rL][c - 1].color === bl) s += 20;
+              if (c + 2 < COLS && this.grid[rR][c + 2]?.type === 'single' && this.grid[rR][c + 2].color === br) s += 20;
+              s += Math.random() * 4;
+              if (s > bestScore) { bestScore = s; bestPlan = { targetC: c, targetRot: rot }; }
+            }
+            simCells = [simCells[2], simCells[0], simCells[3], simCells[1]];
+          }
+          return bestPlan;
+        }
+
+        updateCPU(dt) {
+          if (!this.isCPU || this.status !== 'playing' || !this.currentPiece || !this.cpuPlan) return;
+          const diff = cpuDiffSelect.value;
+          const stepMs = diff === 'easy' ? 220 : diff === 'normal' ? 115 : 58;
+          this.cpuActionTimer += dt;
+          if (this.cpuActionTimer < stepMs) return;
+          this.cpuActionTimer = 0;
+          if (this.cpuPlan.targetRot > 0) { this.rotate(1, false); this.cpuPlan.targetRot--; return; }
+          if (this.currentPiece.c < this.cpuPlan.targetC) { if (!this.move(0, 1, false)) this.hardDrop(); return; }
+          if (this.currentPiece.c > this.cpuPlan.targetC) { if (!this.move(0, -1, false)) this.hardDrop(); return; }
+          if (diff === 'hard' || this.currentPiece.r > 4) this.hardDrop();
+          else if (!this.move(1, 0, false)) this.hardDrop();
+        }
+
+        update(dt) {
+          if (!this.isRemote && this.status === 'playing' && this.currentPiece) {
+            if (this.isCPU) this.updateCPU(dt);
+            this.fallTimer += dt;
+            const interval = this.getDropInterval();
+            if (this.fallTimer >= interval) {
+              this.fallTimer = 0;
+              if (!this.move(1, 0, false)) this.lockTimer += interval;
+              else this.lockTimer = 0;
+            }
+            if (this.currentPiece && !this.canPlace(this.currentPiece.r + 1, this.currentPiece.c)) {
+              this.lockTimer += dt;
+              if (this.lockTimer >= LOCK_DELAY) {
+                if (!this.isCPU) sfx.drop();
+                this.lockCurrentPiece();
+              }
+            }
+          }
+          const step = dt / 16.67;
+          for (let i = this.effects.length - 1; i >= 0; i--) {
+            const e = this.effects[i];
+            if (e.type === 'ring') {
+              e.r += (e.maxR - e.r) * 0.135 * step + 0.06 * step;
+              e.alpha -= 0.037 * step;
+            } else if (e.type === 'text') {
+              e.cy += e.vy * step;
+              e.alpha -= 0.015 * step;
+            }
+            if (e.alpha <= 0) this.effects.splice(i, 1);
+          }
+          for (let i = this.flashCells.length - 1; i >= 0; i--) {
+            this.flashCells[i].alpha -= 0.048 * step;
+            if (this.flashCells[i].alpha <= 0) this.flashCells.splice(i, 1);
+          }
+          if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - 0.35 * step);
+        }
+
+        addRing(cx, cy, maxR, color) { this.effects.push({ type: 'ring', cx, cy, r: 0.35, maxR, color, alpha: 1 }); }
+        addText(cx, cy, text, color, fontSize = 12) { this.effects.push({ type: 'text', cx, cy, text, color, fontSize, alpha: 1, vy: -0.025 }); }
+
+        computeFuseSet() {
+          const fuseIds = new Set();
+          const queue = [];
+          for (const big of this.getUniqueBlocks('big')) {
+            const rMin = Math.max(0, big.rootR - 1), rMax = Math.min(TOTAL_ROWS - 1, big.rootR + 2);
+            const cMin = Math.max(0, big.rootC - 1), cMax = Math.min(COLS - 1, big.rootC + 2);
+            for (let rr = rMin; rr <= rMax; rr++) {
+              for (let cc = cMin; cc <= cMax; cc++) {
+                const cell = this.grid[rr][cc];
+                if (cell && cell.type === 'single' && cell.color === big.color && !fuseIds.has(cell.id)) {
+                  fuseIds.add(cell.id);
+                  queue.push(cell);
+                }
+              }
+            }
+          }
+          const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+          let head = 0;
+          while (head < queue.length) {
+            const cur = queue[head++];
+            for (const [dr, dc] of dirs) {
+              const nr = cur.rootR + dr, nc = cur.rootC + dc;
+              if (nr < 0 || nr >= TOTAL_ROWS || nc < 0 || nc >= COLS) continue;
+              const next = this.grid[nr][nc];
+              if (next && next.type === 'single' && next.color === cur.color && !fuseIds.has(next.id)) {
+                fuseIds.add(next.id);
+                queue.push(next);
+              }
+            }
+          }
+          return fuseIds;
+        }
+
+        getFuseConnections(b, fuseIds) {
+          const r = b.rootR, c = b.rootC, col = b.color;
+          const isMatch = (nr, nc) => {
+            if (nr < 0 || nr >= TOTAL_ROWS || nc < 0 || nc >= COLS) return false;
+            const t = this.grid[nr][nc];
+            if (!t || t.color !== col) return false;
+            return (t.type === 'single' && fuseIds.has(t.id)) || t.type === 'big';
+          };
+          const isBigMatch = (nr, nc) => {
+            if (nr < 0 || nr >= TOTAL_ROWS || nc < 0 || nc >= COLS) return false;
+            const t = this.grid[nr][nc];
+            return Boolean(t && t.type === 'big' && t.color === col);
+          };
+          const up = isMatch(r - 1, c), down = isMatch(r + 1, c);
+          const left = isMatch(r, c - 1), right = isMatch(r, c + 1);
+          return {
+            up, down, left, right,
+            ul: !up && !left && isBigMatch(r - 1, c - 1),
+            ur: !up && !right && isBigMatch(r - 1, c + 1),
+            dl: !down && !left && isBigMatch(r + 1, c - 1),
+            dr: !down && !right && isBigMatch(r + 1, c + 1),
+          };
+        }
+
+        draw(timeMs) {
+          const ctx = this.ctx;
+          const cs = this.cellSize;
+          const w = COLS * cs, h = TOTAL_ROWS * cs;
+          ctx.save();
+          if (this.screenShake > 0.2) {
+            ctx.translate((Math.random() - 0.5) * this.screenShake, (Math.random() - 0.5) * this.screenShake);
+          }
+          ctx.fillStyle = '#070d19';
+          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
+          ctx.fillRect(0, 0, w, BUFFER_ROWS * cs);
+
+          const colStep = COLS === 12 ? 4 : Math.floor(COLS / 2);
+          const rowStep = PLAY_ROWS === 24 ? 6 : 7;
+          ctx.lineWidth = 1;
+          for (let c = 1; c < COLS; c++) {
+            ctx.strokeStyle = c % colStep === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.055)';
+            ctx.beginPath(); ctx.moveTo(c * cs + 0.5, 0); ctx.lineTo(c * cs + 0.5, h); ctx.stroke();
+          }
+          for (let r = 1; r < TOTAL_ROWS; r++) {
+            ctx.strokeStyle = (TOTAL_ROWS - r) % rowStep === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.055)';
+            ctx.beginPath(); ctx.moveTo(0, r * cs + 0.5); ctx.lineTo(w, r * cs + 0.5); ctx.stroke();
+          }
+          ctx.save();
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath(); ctx.moveTo(0, BUFFER_ROWS * cs); ctx.lineTo(w, BUFFER_ROWS * cs); ctx.stroke();
+          ctx.restore();
+
+          const fuseIds = this.computeFuseSet();
+          const drawn = new Set();
+          for (let r = 0; r < TOTAL_ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+              const b = this.grid[r][c];
+              if (!b || drawn.has(b.id)) continue;
+              drawn.add(b.id);
+              const x = b.rootC * cs, y = b.rootR * cs, s = b.size * cs;
+              if (b.type === 'single') {
+                if (fuseIds.has(b.id)) drawFuseCell(ctx, x, y, s, b.color, this.getFuseConnections(b, fuseIds), timeMs);
+                else drawSingleCell(ctx, x, y, s, b.color);
+              } else if (b.type === 'big') drawBigBlock(ctx, x, y, s, b.color);
+              else if (b.type === 'mega') drawMegaBlock(ctx, x, y, s, b.countdown, timeMs);
+            }
+          }
+
+          if (this.currentPiece && (this.isRemote || this.status === 'playing' || globalState === 'paused')) {
+            const offsets = [
+              [0, 0, this.currentPiece.cells[0]], [0, 1, this.currentPiece.cells[1]],
+              [1, 0, this.currentPiece.cells[2]], [1, 1, this.currentPiece.cells[3]],
+            ];
+            if (!this.isCPU && !this.isRemote) {
+              const ghostR = this.getGhostRow();
+              ctx.fillStyle = 'rgba(255,255,255,0.035)';
+              ctx.fillRect(this.currentPiece.c * cs, 0, 2 * cs, h);
+              for (const [dr, dc, colIdx] of offsets) {
+                drawSingleCell(ctx, (this.currentPiece.c + dc) * cs, (ghostR + dr) * cs, cs, colIdx, 0.24);
+              }
+            }
+            for (const [dr, dc, colIdx] of offsets) {
+              drawSingleCell(ctx, (this.currentPiece.c + dc) * cs, (this.currentPiece.r + dr) * cs, cs, colIdx, 1);
+            }
+            ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(this.currentPiece.c * cs + 0.5, this.currentPiece.r * cs + 0.5, 2 * cs - 1, 2 * cs - 1);
+          }
+
+          for (const fc of this.flashCells) {
+            ctx.save(); ctx.globalAlpha = fc.alpha; ctx.fillStyle = fc.color;
+            ctx.fillRect(fc.c * cs, fc.r * cs, cs, cs); ctx.restore();
+          }
+          for (const e of this.effects) {
+            ctx.save(); ctx.globalAlpha = Math.max(0, e.alpha);
+            if (e.type === 'ring') {
+              ctx.strokeStyle = e.color; ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.arc(e.cx * cs, e.cy * cs, e.r * cs, 0, Math.PI * 2); ctx.stroke();
+            } else if (e.type === 'text') {
+              ctx.font = `900 ${e.fontSize}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              const tx = Math.max(48, Math.min(w - 48, e.cx * cs)), ty = Math.max(16, e.cy * cs);
+              ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.strokeText(e.text, tx, ty);
+              ctx.fillStyle = e.color; ctx.fillText(e.text, tx, ty);
+            }
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+      }
+
+      // =========================================================
+      // Drawing Primitives
+      // =========================================================
+      function drawSingleCell(context, x, y, size, colorIdx, alpha = 1) {
+        const col = COLORS[colorIdx];
+        if (!col) return;
+        context.save();
+        context.globalAlpha = alpha;
+        context.fillStyle = col.fill;
+        context.fillRect(x + 0.5, y + 0.5, size - 1, size - 1);
+        context.fillStyle = col.light;
+        context.fillRect(x + 0.5, y + 0.5, size - 1, Math.max(1.2, size * 0.16));
+        context.fillRect(x + 0.5, y + 0.5, Math.max(1.2, size * 0.16), size - 1);
+        context.fillStyle = col.dark;
+        context.fillRect(x + 0.5, y + size - Math.max(1.2, size * 0.18), size - 1, Math.max(1.2, size * 0.18));
+        if (size >= 10) {
+          context.fillStyle = 'rgba(255,255,255,0.75)';
+          context.font = `bold ${Math.max(6, Math.floor(size * 0.52))}px sans-serif`;
+          context.textAlign = 'center'; context.textBaseline = 'middle';
+          context.fillText(col.symbol, x + size / 2, y + size / 2 + 0.5);
+        }
+        context.restore();
+      }
+
+      function drawFuseCell(context, x, y, size, colorIdx, conn, timeMs) {
+        const col = COLORS[colorIdx];
+        if (!col) return;
+        const pulse = 0.72 + 0.28 * Math.sin(timeMs / 170);
+        const cx = x + size / 2, cy = y + size / 2;
+        context.save();
+        context.fillStyle = col.fill;
+        context.fillRect(x + 0.5, y + 0.5, size - 1, size - 1);
+        context.fillStyle = col.light;
+        context.fillRect(x + 0.5, y + 0.5, size - 1, Math.max(1.2, size * 0.14));
+        context.fillRect(x + 0.5, y + 0.5, Math.max(1.2, size * 0.14), size - 1);
+        context.fillStyle = col.dark;
+        context.fillRect(x + 0.5, y + size - Math.max(1.2, size * 0.16), size - 1, Math.max(1.2, size * 0.16));
+
+        const endpoints = [];
+        if (conn.up) endpoints.push([cx, y]);
+        if (conn.down) endpoints.push([cx, y + size]);
+        if (conn.left) endpoints.push([x, cy]);
+        if (conn.right) endpoints.push([x + size, cy]);
+        if (conn.ul) endpoints.push([x, y]);
+        if (conn.ur) endpoints.push([x + size, y]);
+        if (conn.dl) endpoints.push([x, y + size]);
+        if (conn.dr) endpoints.push([x + size, y + size]);
+
+        const strokeLines = (width, style) => {
+          context.strokeStyle = style; context.lineWidth = width;
+          context.lineCap = 'round'; context.lineJoin = 'round';
+          context.beginPath();
+          for (const [ex, ey] of endpoints) { context.moveTo(cx, cy); context.lineTo(ex, ey); }
+          context.stroke();
+        };
+        strokeLines(Math.max(4.5, size * 0.36), col.dark);
+        strokeLines(Math.max(2.6, size * 0.22), `rgba(255,255,255,${pulse})`);
+
+        context.beginPath(); context.arc(cx, cy, Math.max(2.2, size * 0.19), 0, Math.PI * 2);
+        context.fillStyle = col.dark; context.fill();
+        context.beginPath(); context.arc(cx, cy, Math.max(1.5, size * 0.13), 0, Math.PI * 2);
+        context.fillStyle = `rgba(255,255,255,${pulse})`; context.fill();
+        context.restore();
+      }
+
+      function drawBigBlock(context, x, y, size, colorIdx) {
+        const col = COLORS[colorIdx];
+        if (!col) return;
+        context.save();
+        context.fillStyle = col.dark; context.fillRect(x + 0.5, y + 0.5, size - 1, size - 1);
+        context.fillStyle = col.fill; context.fillRect(x + 1.5, y + 1.5, size - 3, size - 3);
+        context.fillStyle = col.light; context.globalAlpha = 0.45;
+        context.fillRect(x + 2.5, y + 2.5, size - 5, size * 0.28);
+        context.globalAlpha = 1;
+        context.strokeStyle = 'rgba(255,255,255,0.85)'; context.lineWidth = 1.4;
+        context.strokeRect(x + 2, y + 2, size - 4, size - 4);
+        context.fillStyle = '#ffffff';
+        context.font = `bold ${Math.max(9, Math.floor(size * 0.48))}px sans-serif`;
+        context.textAlign = 'center'; context.textBaseline = 'middle';
+        context.fillText(col.symbol, x + size / 2, y + size / 2 + 0.5);
+        context.restore();
+      }
+
+      function drawMegaBlock(context, x, y, size, countdown, timeMs) {
+        context.save();
+        const pulse = 0.5 + 0.5 * Math.sin(timeMs / (countdown <= 1 ? 90 : 250));
+        const grad = context.createLinearGradient(x, y, x + size, y + size);
+        if (countdown <= 1) {
+          grad.addColorStop(0, '#ef4444'); grad.addColorStop(0.5, '#f59e0b'); grad.addColorStop(1, '#dc2626');
+        } else {
+          grad.addColorStop(0, '#f59e0b'); grad.addColorStop(0.5, '#ec4899'); grad.addColorStop(1, '#8b5cf6');
+        }
+        context.fillStyle = grad; context.fillRect(x + 1, y + 1, size - 2, size - 2);
+        context.strokeStyle = `rgba(255,255,255,${0.55 + pulse * 0.45})`; context.lineWidth = 2;
+        context.strokeRect(x + 2, y + 2, size - 4, size - 4);
+        const rad = size * 0.31;
+        context.beginPath(); context.arc(x + size / 2, y + size / 2, rad, 0, Math.PI * 2);
+        context.fillStyle = 'rgba(15,23,42,0.85)'; context.fill();
+        context.strokeStyle = countdown <= 1 ? '#fca5a5' : '#fde047'; context.lineWidth = 1.4; context.stroke();
+        context.fillStyle = countdown <= 1 ? '#fef08a' : '#ffffff';
+        context.font = `900 ${Math.max(12, Math.floor(size * 0.4))}px ui-monospace, monospace`;
+        context.textAlign = 'center'; context.textBaseline = 'middle';
+        context.fillText(String(countdown), x + size / 2, y + size / 2 + 1);
+        context.restore();
+      }
+
+      function drawMiniPiece(context, size, cells) {
+        context.clearRect(0, 0, size, size);
+        context.fillStyle = '#070d19';
+        context.fillRect(0, 0, size, size);
+        if (!cells) return;
+        const pad = 4, cs = (size - pad * 2) / 2;
+        drawSingleCell(context, pad, pad, cs, cells[0]);
+        drawSingleCell(context, pad + cs, pad, cs, cells[1]);
+        drawSingleCell(context, pad, pad + cs, cs, cells[2]);
+        drawSingleCell(context, pad + cs, pad + cs, cs, cells[3]);
+      }
+
+      // =========================================================
+      // App Controller (SOLO / VS CPU / 4P CPU / ONLINE 4P)
+      // =========================================================
+      const p1 = new BoardEngine('P1', document.getElementById('p1-canvas'), false);
+      const peers = [
+        new BoardEngine('CPU 1', document.getElementById('peer0-canvas'), true),
+        new BoardEngine('CPU 2', document.getElementById('peer1-canvas'), true),
+        new BoardEngine('CPU 3', document.getElementById('peer2-canvas'), true),
+      ];
+      const next1Ctx = document.getElementById('next1-canvas').getContext('2d');
+      const next2Ctx = document.getElementById('next2-canvas').getContext('2d');
+      const vsNextCtx = document.getElementById('vs-next-canvas').getContext('2d');
+
+      let gameMode = 'solo'; // 'solo' | 'cpu' | '4p' | 'online'
+      let globalState = 'idle';
+      const getBestKey = () => `mega_chain_${COLS}x${PLAY_ROWS}_best`;
+      let bestScore = Number(localStorage.getItem(getBestKey()) || 0);
+      let lastFrameTime = 0;
+
+      // Online State
+      let socket = null;
+      let onlineRoom = null;
+      let peerIdToSlot = new Map(); // playerId -> 0 | 1 | 2
+      let lastSyncTime = 0;
+
+      // DOM Refs
+      const sizeBadge = document.getElementById('size-badge');
+      const sizeTitle = document.getElementById('size-title');
+      const ruleGameoverRow = document.getElementById('rule-gameover-row');
+      const boardSizeSelect = document.getElementById('board-size');
+      const modeBtns = {
+        solo: document.getElementById('mode-solo'),
+        cpu: document.getElementById('mode-cpu'),
+        '4p': document.getElementById('mode-4p'),
+        online: document.getElementById('mode-online'),
+      };
+      const cpuDiffSelect = document.getElementById('cpu-diff');
+      const onlinePanel = document.getElementById('online-panel');
+      const netStatusEl = document.getElementById('net-status');
+      const serverUrlInput = document.getElementById('server-url-input');
+      const lobbyEntry = document.getElementById('lobby-entry');
+      const lobbyRoom = document.getElementById('lobby-room');
+      const lobbyError = document.getElementById('lobby-error');
+      const playerNameInput = document.getElementById('player-name');
+      const joinCodeInput = document.getElementById('join-code');
+      const roomCodeDisplay = document.getElementById('room-code-display');
+      const roomSizeLabel = document.getElementById('room-size-label');
+      const roomPlayersEl = document.getElementById('room-players');
+      const btnOnlineStart = document.getElementById('btn-online-start');
+      const btnOnlineRematch = document.getElementById('btn-online-rematch');
+
+      const peersGroup = document.getElementById('peers-group');
+      const peerWraps = [0, 1, 2].map((i) => document.getElementById(`peer${i}-wrap`));
+      const peerNameEls = [0, 1, 2].map((i) => document.getElementById(`peer${i}-name`));
+      const peerIncomingEls = [0, 1, 2].map((i) => document.getElementById(`peer${i}-incoming`));
+      const peerKoEls = [0, 1, 2].map((i) => document.getElementById(`peer${i}-ko`));
+      const peerRankEls = [0, 1, 2].map((i) => document.getElementById(`peer${i}-rank`));
+
+      const vsCenter = document.getElementById('vs-center');
+      const vsLabel = document.getElementById('vs-label');
+      const vsBanner = document.getElementById('vs-banner');
+      const p1NameLabel = document.getElementById('p1-name-label');
+      const p1AliveBadge = document.getElementById('p1-alive-badge');
+      const p1IncomingEl = document.getElementById('p1-incoming');
+
+      const uiScore = document.getElementById('ui-score');
+      const uiBest = document.getElementById('ui-best');
+      const uiLevel = document.getElementById('ui-level');
+      const uiLastChain = document.getElementById('ui-last-chain');
+      const uiMaxChain = document.getElementById('ui-max-chain');
+      const uiGarbage = document.getElementById('ui-garbage');
+      const uiDrops = document.getElementById('ui-drops');
+      const uiBigCount = document.getElementById('ui-big-count');
+      const uiMegaCount = document.getElementById('ui-mega-count');
+      const uiMegaTimers = document.getElementById('ui-mega-timers');
+      const uiChainBanner = document.getElementById('ui-chain-banner');
+
+      const overlay = document.getElementById('overlay');
+      const overlayBadge = document.getElementById('overlay-badge');
+      const overlayTitle = document.getElementById('overlay-title');
+      const overlaySub = document.getElementById('overlay-sub');
+      const overlayStandings = document.getElementById('overlay-standings');
+      const overlayStats = document.getElementById('overlay-stats');
+      const ovScore = document.getElementById('ov-score');
+      const ovChain = document.getElementById('ov-chain');
+      const ovGarbage = document.getElementById('ov-garbage');
+      const btnStart = document.getElementById('btn-start');
+      const btnPause = document.getElementById('btn-pause');
+
+      let bannerTimer = null;
+
+      function getActivePeers() {
+        if (gameMode === 'cpu') return [peers[0]];
+        if (gameMode === '4p') return peers;
+        if (gameMode === 'online' && onlineRoom) {
+          const count = Math.min(3, Math.max(0, onlineRoom.players.length - 1));
+          return peers.slice(0, count);
+        }
+        return [];
+      }
+
+      // =========================================================
+      // Online Socket.IO Integration
+      // =========================================================
+      function connectSocket() {
+        if (typeof window.io !== 'function') {
+          netStatusEl.textContent = '⚠ Socket.IO 未読込（サーバー経由で開いてください）';
+          netStatusEl.style.color = '#f59e0b';
+          return;
+        }
+        if (socket) {
+          socket.disconnect();
+          socket = null;
+        }
+        const customUrl = serverUrlInput.value.trim();
+        netStatusEl.textContent = '接続中...';
+        netStatusEl.style.color = '#94a3b8';
+
+        socket = customUrl ? window.io(customUrl) : window.io();
+
+        socket.on('connect', () => {
+          netStatusEl.textContent = '🟢 接続済み';
+          netStatusEl.style.color = '#22c55e';
+        });
+
+        socket.on('disconnect', () => {
+          netStatusEl.textContent = '🔴 切断されました';
+          netStatusEl.style.color = '#ef4444';
+        });
+
+        socket.on('room_update', (room) => {
+          onlineRoom = room;
+          renderOnlineLobby();
+          if (room.boardSize !== `${COLS}x${PLAY_ROWS}`) {
+            applyBoardDimensions(room.boardSize);
+          }
+        });
+
+        socket.on('match_started', ({ room, boardSize }) => {
+          onlineRoom = room;
+          applyBoardDimensions(boardSize);
+          startOnlineMatch();
+        });
+
+        socket.on('peer_board', ({ playerId, snapshot }) => {
+          const slot = peerIdToSlot.get(playerId);
+          if (slot === undefined) return;
+          const peer = peers[slot];
+          peer.importSnapshot(snapshot);
+          peerIncomingEls[slot].textContent = peer.incomingGarbage > 0 ? `⬆ +${peer.incomingGarbage}` : '';
+        });
+
+        socket.on('receive_garbage', ({ fromName, amount, hasMega }) => {
+          if (gameMode !== 'online' || globalState !== 'playing' || p1.status === 'gameover') return;
+          p1.incomingGarbage += amount;
+          p1.addText(COLS / 2, 5, `${fromName} +${amount}${hasMega ? ' ×3!' : ''}`, '#f87171', 12);
+          updateAllUI();
+        });
+
+        socket.on('garbage_event', ({ fromName, perTarget, targetCount, hasMega }) => {
+          vsBanner.classList.remove('hidden');
+          vsBanner.textContent = targetCount === 1
+            ? `${fromName} +${perTarget}${hasMega ? ' (×3!)' : ''}`
+            : `${fromName}→${targetCount}人 +${perTarget}ずつ${hasMega ? ' (×3!)' : ''}`;
+        });
+
+        socket.on('player_ko', ({ playerId, rank }) => {
+          const slot = peerIdToSlot.get(playerId);
+          if (slot !== undefined) {
+            peers[slot].status = 'gameover';
+            peerKoEls[slot].classList.remove('hidden');
+            peerRankEls[slot].textContent = `${rank}位`;
+          }
+          updateAllUI();
+        });
+
+        socket.on('match_finished', ({ standings, winner }) => {
+          globalState = 'gameover';
+          sfx.gameOver();
+          const isWinner = winner && socket && winner.id === socket.id;
+          overlayBadge.textContent = isWinner ? 'VICTORY! 1位' : 'MATCH FINISHED';
+          overlayTitle.textContent = isWinner ? '🏆 オンライン対戦 優勝！' : `👑 優勝: ${winner ? winner.name : '---'}`;
+          overlaySub.textContent = onlineRoom && onlineRoom.hostId === socket?.id
+            ? '「ロビーへ戻る」で再戦できます！'
+            : 'ホストがロビーへ戻すと再戦できます。';
+
+          overlayStandings.innerHTML = standings
+            .map((s) => `<div class="standings-item"><span>${s.rank}位 ${s.name}</span><span class="mono">${s.score.toLocaleString()}</span></div>`)
+            .join('');
+          overlayStandings.classList.remove('hidden');
+          overlayStats.classList.add('hidden');
+          btnStart.classList.add('hidden');
+          overlay.classList.remove('hidden');
+          renderOnlineLobby();
+        });
+      }
+
+      function syncOnlineBoard(force = false) {
+        if (gameMode !== 'online' || !socket || !onlineRoom || globalState !== 'playing') return;
+        const now = performance.now();
+        if (!force && now - lastSyncTime < 120) return;
+        lastSyncTime = now;
+        socket.emit('board_state', p1.exportSnapshot());
+      }
+
+      function renderOnlineLobby() {
+        if (!onlineRoom) {
+          lobbyEntry.classList.remove('hidden');
+          lobbyRoom.classList.add('hidden');
+          return;
+        }
+        lobbyEntry.classList.add('hidden');
+        lobbyRoom.classList.remove('hidden');
+        roomCodeDisplay.textContent = onlineRoom.code;
+        roomSizeLabel.textContent = `盤面: ${onlineRoom.boardSize.replace('x', '×')}`;
+
+        const isHost = socket && onlineRoom.hostId === socket.id;
+        btnOnlineStart.classList.toggle('hidden', !(isHost && onlineRoom.status === 'lobby'));
+        btnOnlineStart.disabled = onlineRoom.players.length < 2;
+        btnOnlineStart.style.opacity = onlineRoom.players.length < 2 ? '0.5' : '1';
+        btnOnlineRematch.classList.toggle('hidden', !(isHost && onlineRoom.status === 'finished'));
+
+        roomPlayersEl.innerHTML = onlineRoom.players
+          .map((p) => {
+            const crown = p.id === onlineRoom.hostId ? '👑 ' : '';
+            const me = socket && p.id === socket.id ? ' me' : '';
+            const st = onlineRoom.status === 'playing' ? (p.alive ? ' (生存)' : ` (${p.rank}位)`) : '';
+            return `<span class="chip${me}">${crown}${p.name}${st}</span>`;
+          })
+          .join('');
+      }
+
+      function startOnlineMatch() {
+        peerIdToSlot.clear();
+        const others = onlineRoom.players.filter((p) => p.id !== socket.id);
+        others.forEach((p, idx) => {
+          if (idx < 3) peerIdToSlot.set(p.id, idx);
+        });
+
+        p1NameLabel.textContent = playerNameInput.value.trim() || 'YOU';
+        peersGroup.classList.toggle('hidden', others.length === 0);
+        vsCenter.classList.toggle('hidden', others.length === 0);
+        vsLabel.textContent = `${onlineRoom.players.length}P`;
+        p1AliveBadge.classList.remove('hidden');
+
+        for (let i = 0; i < 3; i++) {
+          const active = i < others.length;
+          peerWraps[i].classList.toggle('hidden', !active);
+          peerKoEls[i].classList.add('hidden');
+          peers[i].isCPU = false;
+          peers[i].isRemote = true;
+          peers[i].reset();
+          if (active) {
+            peers[i].id = others[i].name;
+            peers[i].status = 'playing';
+            peerNameEls[i].textContent = others[i].name;
+          }
+        }
+
+        globalState = 'playing';
+        overlay.classList.add('hidden');
+        overlayStandings.classList.add('hidden');
+        uiChainBanner.classList.add('hidden');
+        vsBanner.classList.add('hidden');
+        computeLayout();
+
+        p1.start();
+        bgm.playIfEnabled();
+        lastFrameTime = performance.now();
+        syncOnlineBoard(true);
+        updateAllUI();
+      }
+
+      // =========================================================
+      // Game Flow (Local & Online)
+      // =========================================================
+      function onChainFinished(board, chain, sentGarbage, hasMega) {
+        if (gameMode === 'online') {
+          if (board === p1 && sentGarbage > 0 && socket) {
+            socket.emit('send_garbage', { amount: sentGarbage, chain, hasMega });
+          }
+          if (board === p1) {
+            uiChainBanner.classList.remove('hidden');
+            uiChainBanner.textContent = hasMega
+              ? `💥 ${chain}連鎖！大大マス×3 → お邪魔 +${sentGarbage} 送信`
+              : `⚡ ${chain}連鎖！ お邪魔 +${sentGarbage} 送信`;
+            clearTimeout(bannerTimer);
+            bannerTimer = setTimeout(() => uiChainBanner.classList.add('hidden'), 3200);
+          }
+          return;
+        }
+
+        if (gameMode !== 'solo' && sentGarbage > 0) {
+          const allLocal = [p1, ...getActivePeers()];
+          const aliveOpponents = allLocal.filter((b) => b !== board && b.status !== 'gameover');
+          if (aliveOpponents.length > 0) {
+            // 均等割り・余り消滅
+            const perTarget = Math.floor(sentGarbage / aliveOpponents.length);
+            if (perTarget > 0) {
+              for (const t of aliveOpponents) t.incomingGarbage += perTarget;
+            }
+            vsBanner.classList.remove('hidden');
+            vsBanner.textContent = aliveOpponents.length === 1
+              ? `${board.id}→${aliveOpponents[0].id} +${perTarget}${hasMega ? ' (×3!)' : ''}`
+              : `${board.id}→${aliveOpponents.length}人 +${perTarget}ずつ${hasMega ? ' (×3!)' : ''}`;
+          }
+        }
+
+        if (board === p1) {
+          uiChainBanner.classList.remove('hidden');
+          const aliveOpp = getActivePeers().filter((c) => c.status !== 'gameover').length;
+          if (gameMode === '4p' && aliveOpp > 1) {
+            const per = Math.floor(sentGarbage / aliveOpp);
+            uiChainBanner.textContent = hasMega
+              ? `💥 ${chain}連鎖！×3 → ${aliveOpp}人へ各+${per} (計${sentGarbage})`
+              : `⚡ ${chain}連鎖！ ${aliveOpp}人へ各+${per} (計${sentGarbage})`;
+          } else {
+            uiChainBanner.textContent = hasMega
+              ? `💥 ${chain}連鎖！大大マス×3 → お邪魔 +${sentGarbage}`
+              : `⚡ ${chain}連鎖！ お邪魔 +${sentGarbage}`;
+          }
+          clearTimeout(bannerTimer);
+          bannerTimer = setTimeout(() => uiChainBanner.classList.add('hidden'), 3200);
+        }
+      }
+
+      function onBoardGameOver(loserBoard) {
+        if (gameMode === 'online') {
+          if (loserBoard === p1 && socket) {
+            socket.emit('player_ko');
+            sfx.gameOver();
+            overlayBadge.textContent = 'K.O.';
+            overlayTitle.textContent = '脱落しました…';
+            overlaySub.textContent = '他のプレイヤーの決着を待っています。';
+            overlayStandings.classList.add('hidden');
+            overlayStats.classList.add('hidden');
+            btnStart.classList.add('hidden');
+            overlay.classList.remove('hidden');
+          }
+          return;
+        }
+
+        if (globalState === 'gameover') return;
+        const overRow = PLAY_ROWS + 1;
+
+        if (gameMode === '4p') {
+          const allLocal = [p1, ...peers];
+          const aliveBoards = allLocal.filter((b) => b.status !== 'gameover');
+          const rank = aliveBoards.length + 1;
+          const idx = peers.indexOf(loserBoard);
+          if (idx >= 0) {
+            peerKoEls[idx].classList.remove('hidden');
+            peerRankEls[idx].textContent = `${rank}位`;
+            if (aliveBoards.length === 1 && aliveBoards[0] === p1) {
+              finishLocalMatch('VICTORY! 1位', '🏆 4人対戦 優勝！', 'ライバル3人を全員撃破しました！');
+            } else {
+              updateAllUI();
+            }
+            return;
+          }
+          finishLocalMatch(`FINISH ${rank}位`, `${rank}位で脱落…`, `${overRow}段目に到達してしまいました。`);
+          return;
+        }
+
+        if (gameMode === 'solo') {
+          finishLocalMatch('GAME OVER', `${overRow}段目に到達！`, `パーツが${overRow}段目に留まったため終了です。`);
+        } else if (loserBoard === peers[0]) {
+          finishLocalMatch('VICTORY!', '🎉 あなたの勝ち！', `CPUが${overRow}段目に到達しました！`);
+        } else {
+          finishLocalMatch('DEFEAT', 'CPUの勝ち…', `${overRow}段目に到達してしまいました。`);
+        }
+      }
+
+      function finishLocalMatch(badge, title, sub) {
+        globalState = 'gameover';
+        sfx.gameOver();
+        if (p1.score > bestScore) {
+          bestScore = p1.score;
+          localStorage.setItem(getBestKey(), String(bestScore));
+        }
+        overlayBadge.textContent = badge;
+        overlayTitle.textContent = title;
+        overlaySub.textContent = sub;
+        overlayStandings.classList.add('hidden');
+        ovScore.textContent = p1.score.toLocaleString();
+        ovChain.textContent = `${p1.maxChain} 連鎖`;
+        ovGarbage.textContent = `${p1.totalGarbageSent} マス`;
+        overlayStats.classList.remove('hidden');
+        btnStart.classList.remove('hidden');
+        btnStart.textContent = '↻ もう一度遊ぶ';
+        overlay.classList.remove('hidden');
+        updateAllUI();
+      }
+
+      function applyBoardDimensions(sizeKey) {
+        if (sizeKey === '14x28') { COLS = 14; PLAY_ROWS = 28; }
+        else { COLS = 12; PLAY_ROWS = 24; }
+        TOTAL_ROWS = PLAY_ROWS + BUFFER_ROWS;
+        bestScore = Number(localStorage.getItem(getBestKey()) || 0);
+        const label = `${COLS}×${PLAY_ROWS}`;
+        sizeBadge.textContent = label;
+        sizeTitle.textContent = `MEGA CHAIN ${label}`;
+        ruleGameoverRow.textContent = String(PLAY_ROWS + 1);
+        boardSizeSelect.value = sizeKey;
+        p1.reset();
+        peers.forEach((p) => p.reset());
+        computeLayout();
+      }
+
+      function computeLayout() {
+        const availH = Math.max(460, window.innerHeight - (gameMode === 'online' ? 230 : 145));
+        const byH = Math.floor(availH / TOTAL_ROWS);
+        const peerCount = getActivePeers().length;
+
+        if (peerCount === 0) {
+          const availW = Math.min(window.innerWidth - 36, 380);
+          const maxSolo = COLS <= 12 ? 25 : 22;
+          const cs = Math.max(12, Math.min(maxSolo, byH, Math.floor(availW / COLS)));
+          p1.resize(cs);
+          peers.forEach((c) => c.resize(cs));
+        } else if (peerCount === 1) {
+          const availW = Math.min(window.innerWidth - 110, 680);
+          const maxCpu = COLS <= 12 ? 21 : 18;
+          const cs = Math.max(10, Math.min(maxCpu, byH, Math.floor(availW / (COLS * 2))));
+          p1.resize(cs);
+          peers.forEach((c) => c.resize(cs));
+        } else {
+          const availW = Math.min(window.innerWidth - 60, 840);
+          const maxP1 = COLS <= 12 ? 21 : 18;
+          const p1Cell = Math.max(11, Math.min(maxP1, byH, Math.floor((availW * 0.42) / COLS)));
+          const maxMini = COLS <= 12 ? 12 : 10;
+          const peerCell = Math.max(7, Math.min(maxMini, byH, Math.floor((availW * 0.5) / (COLS * peerCount))));
+          p1.resize(p1Cell);
+          peers.forEach((c) => c.resize(peerCell));
+        }
+      }
+
+      function setMode(mode) {
+        gameMode = mode;
+        Object.entries(modeBtns).forEach(([k, btn]) => btn.classList.toggle('active', k === mode));
+
+        const isOnline = mode === 'online';
+        const isCpuMode = mode === 'cpu' || mode === '4p';
+        onlinePanel.classList.toggle('hidden', !isOnline);
+        cpuDiffSelect.classList.toggle('hidden', !isCpuMode);
+        btnPause.classList.toggle('hidden', isOnline);
+        document.getElementById('btn-restart').classList.toggle('hidden', isOnline);
+
+        p1NameLabel.textContent = isOnline ? (playerNameInput.value.trim() || 'YOU') : 'PLAYER 1';
+        p1AliveBadge.classList.toggle('hidden', !(mode === '4p' || isOnline));
+
+        peers.forEach((p, i) => {
+          p.isCPU = isCpuMode;
+          p.isRemote = isOnline;
+          p.id = `CPU ${i + 1}`;
+          peerNameEls[i].textContent = `CPU ${i + 1}`;
+          peerKoEls[i].classList.add('hidden');
+          p.reset();
+        });
+
+        const showPeers = isCpuMode;
+        peersGroup.classList.toggle('hidden', !showPeers);
+        vsCenter.classList.toggle('hidden', !showPeers);
+        vsLabel.textContent = mode === '4p' ? '4P' : 'VS';
+        peerWraps[0].classList.toggle('hidden', !isCpuMode);
+        peerWraps[1].classList.toggle('hidden', mode !== '4p');
+        peerWraps[2].classList.toggle('hidden', mode !== '4p');
+
+        p1.reset();
+        globalState = 'idle';
+        computeLayout();
+
+        overlayStandings.classList.add('hidden');
+        overlayStats.classList.add('hidden');
+        btnStart.classList.toggle('hidden', isOnline);
+
+        if (mode === 'solo') {
+          overlayBadge.textContent = 'SOLO MODE';
+          overlayTitle.textContent = `MEGA CHAIN ${COLS}×${PLAY_ROWS}`;
+          overlaySub.textContent = '2×2大マス起爆で周囲12マス爆破＋同色1マスが導火線のように十字連鎖！大マス4個で4×4大大マス！';
+        } else if (mode === 'cpu') {
+          overlayBadge.textContent = 'VS CPU MODE';
+          overlayTitle.textContent = `CPU対戦 (${COLS}×${PLAY_ROWS})`;
+          overlaySub.textContent = '連鎖でランダム2色のお邪魔を下からせり上げよう！導火線連鎖＆大大マス×3倍を狙え！';
+        } else if (mode === '4p') {
+          overlayBadge.textContent = '4P BATTLE ROYALE';
+          overlayTitle.textContent = `4人CPU対戦 (${COLS}×${PLAY_ROWS})`;
+          overlaySub.textContent = 'お邪魔は残っている相手全員に均等分配（端数は消滅）！最後まで生き残って1位を目指せ！';
+        } else {
+          overlayBadge.textContent = 'ONLINE 4P';
+          overlayTitle.textContent = 'オンライン4人対戦';
+          overlaySub.textContent = '上のロビーから「ルーム作成」または4桁コードで「入室」してください（2〜4人対応）。';
+          if (!socket) connectSocket();
+        }
+        btnStart.textContent = '▶ ゲームスタート';
+        overlay.classList.remove('hidden');
+        updateAllUI();
+      }
+
+      function startLocalGame() {
+        if (gameMode === 'online') return;
+        globalState = 'playing';
+        overlay.classList.add('hidden');
+        uiChainBanner.classList.add('hidden');
+        vsBanner.classList.add('hidden');
+        peerKoEls.forEach((el) => el.classList.add('hidden'));
+        btnPause.textContent = '⏸ 停止';
+
+        p1.start();
+        const activePeers = getActivePeers();
+        peers.forEach((c, idx) => {
+          if (activePeers.includes(c)) {
+            c.start();
+            c.cpuActionTimer = -idx * 45;
+          } else {
+            c.reset();
+          }
+        });
+        bgm.playIfEnabled();
+        lastFrameTime = performance.now();
+        updateAllUI();
+      }
+
+      function togglePause() {
+        if (gameMode === 'online') return;
+        if (globalState === 'playing') {
+          globalState = 'paused';
+          bgm.pause();
+          overlayBadge.textContent = 'PAUSED';
+          overlayTitle.textContent = '一時停止中';
+          overlaySub.textContent = '再開ボタンまたは P キーで戻ります。';
+          overlayStats.classList.add('hidden');
+          overlayStandings.classList.add('hidden');
+          btnStart.classList.remove('hidden');
+          btnStart.textContent = '▶ 再開する';
+          overlay.classList.remove('hidden');
+          btnPause.textContent = '▶ 再開';
+        } else if (globalState === 'paused') {
+          globalState = 'playing';
+          bgm.playIfEnabled();
+          overlay.classList.add('hidden');
+          btnPause.textContent = '⏸ 停止';
+          lastFrameTime = performance.now();
+        }
+      }
+
+      function updateAllUI() {
+        if (p1.score > bestScore) {
+          bestScore = p1.score;
+          localStorage.setItem(getBestKey(), String(bestScore));
+        }
+        uiScore.textContent = p1.score.toLocaleString();
+        uiBest.textContent = bestScore.toLocaleString();
+        uiLevel.textContent = `LV ${Math.floor(p1.dropsCount / 20) + 1}`;
+        uiLastChain.textContent = String(p1.lastChain);
+        uiMaxChain.textContent = String(p1.maxChain);
+        uiGarbage.textContent = String(p1.totalGarbageSent);
+        uiDrops.textContent = String(p1.dropsCount);
+
+        p1IncomingEl.textContent = p1.incomingGarbage > 0 ? `⬆ +${p1.incomingGarbage}` : '';
+        peers.forEach((c, i) => {
+          peerIncomingEls[i].textContent = c.status !== 'gameover' && c.incomingGarbage > 0 ? `⬆ +${c.incomingGarbage}` : '';
+        });
+
+        if (gameMode === '4p') {
+          const alive = [p1, ...peers].filter((b) => b.status !== 'gameover').length;
+          p1AliveBadge.textContent = `残${alive}/4`;
+        } else if (gameMode === 'online' && onlineRoom) {
+          const alive = onlineRoom.players.filter((p) => p.alive).length;
+          p1AliveBadge.textContent = `残${alive}/${onlineRoom.players.length}`;
+        }
+
+        const bigs = p1.getUniqueBlocks('big');
+        const megas = p1.getUniqueBlocks('mega');
+        uiBigCount.textContent = String(bigs.length);
+        uiMegaCount.textContent = String(megas.length);
+        uiMegaTimers.innerHTML = megas.length === 0
+          ? '大大マスなし（大マス2×2で合体）'
+          : `<span style="color:var(--warning);font-weight:700;">💣 爆発まで:</span> ` + megas.map((m, i) => `#${i + 1}: あと${m.countdown}手`).join(' / ');
+
+        drawMiniPiece(next1Ctx, 52, p1.nextQueue[0]);
+        drawMiniPiece(next2Ctx, 40, p1.nextQueue[1]);
+        drawMiniPiece(vsNextCtx, 52, p1.nextQueue[0]);
+      }
+
+      function loop(now) {
+        if (!lastFrameTime) lastFrameTime = now;
+        const dt = Math.min(50, now - lastFrameTime);
+        lastFrameTime = now;
+
+        const activePeers = getActivePeers();
+        if (globalState === 'playing') {
+          if (p1.status !== 'gameover') p1.update(dt);
+          if (gameMode === 'online') syncOnlineBoard(false);
+          for (const c of activePeers) {
+            if (c.status !== 'gameover') c.update(dt);
+          }
+        }
+
+        p1.draw(now);
+        for (const c of activePeers) c.draw(now);
+        requestAnimationFrame(loop);
+      }
+
+      // =========================================================
+      // BGM Player (softdrops.mp3|wav auto-load + file picker)
+      // =========================================================
+      const bgmFileInput = document.getElementById('bgm-file');
+      const btnBgm = document.getElementById('btn-bgm');
+      const bgmVolSlider = document.getElementById('bgm-vol');
+
+      const bgm = {
+        audio: new Audio(),
+        loaded: false,
+        enabled: true,
+        trackName: '',
+        objectUrl: null,
+        init() {
+          this.audio.loop = true;
+          this.audio.volume = Number(bgmVolSlider.value) / 100;
+          this.tryBundled(['./softdrops.mp3', './softdrops.wav', './softdrops.ogg']);
+        },
+        async tryBundled(candidates) {
+          for (const url of candidates) {
+            try {
+              const res = await fetch(url, { method: 'HEAD' });
+              if (res.ok) { this.setSource(url, url.replace('./', ''), false); return; }
+            } catch (_) {}
+          }
+          this.updateButton();
+        },
+        setSource(src, name, autoPlay = true) {
+          if (this.objectUrl && this.objectUrl !== src) { URL.revokeObjectURL(this.objectUrl); this.objectUrl = null; }
+          this.audio.src = src; this.audio.load();
+          this.loaded = true; this.enabled = true; this.trackName = name;
+          this.updateButton();
+          if (autoPlay) this.audio.play().catch(() => {});
+        },
+        playIfEnabled() { if (this.loaded && this.enabled) this.audio.play().catch(() => {}); },
+        pause() { if (this.loaded) this.audio.pause(); },
+        toggle() {
+          if (!this.loaded) { bgmFileInput.click(); return; }
+          this.enabled = !this.enabled;
+          if (this.enabled) this.audio.play().catch(() => {}); else this.audio.pause();
+          this.updateButton();
+        },
+        updateButton() {
+          if (!this.loaded) btnBgm.textContent = '🎵 BGM: 未読込';
+          else {
+            const s = this.trackName.length > 11 ? this.trackName.slice(0, 10) + '…' : this.trackName;
+            btnBgm.textContent = this.enabled ? `🎵 ${s}` : '🔇 BGM: OFF';
+          }
+        },
+      };
+
+      bgmFileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const url = URL.createObjectURL(file);
+        bgm.objectUrl = url;
+        bgm.setSource(url, file.name, true);
+        bgmFileInput.value = '';
+      });
+      btnBgm.addEventListener('click', () => bgm.toggle());
+      bgmVolSlider.addEventListener('input', () => { bgm.audio.volume = Number(bgmVolSlider.value) / 100; });
+
+      // =========================================================
+      // Lobby Button Events
+      // =========================================================
+      document.getElementById('btn-reconnect').addEventListener('click', () => connectSocket());
+
+      document.getElementById('btn-create-room').addEventListener('click', () => {
+        lobbyError.textContent = '';
+        if (!socket || !socket.connected) { lobbyError.textContent = 'サーバーに接続されていません。'; return; }
+        socket.emit('create_room', { name: playerNameInput.value, boardSize: boardSizeSelect.value }, (res) => {
+          if (!res?.ok) lobbyError.textContent = res?.error || '作成に失敗しました。';
+        });
+      });
+
+      document.getElementById('btn-join-room').addEventListener('click', () => {
+        lobbyError.textContent = '';
+        if (!socket || !socket.connected) { lobbyError.textContent = 'サーバーに接続されていません。'; return; }
+        socket.emit('join_room', { code: joinCodeInput.value, name: playerNameInput.value }, (res) => {
+          if (!res?.ok) lobbyError.textContent = res?.error || '入室に失敗しました。';
+        });
+      });
+
+      document.getElementById('btn-copy-code').addEventListener('click', () => {
+        if (onlineRoom?.code && navigator.clipboard) {
+          navigator.clipboard.writeText(onlineRoom.code).catch(() => {});
+        }
+      });
+
+      btnOnlineStart.addEventListener('click', () => {
+        if (!socket) return;
+        socket.emit('start_match', {}, (res) => {
+          if (!res?.ok) lobbyError.textContent = res?.error || '開始できませんでした。';
+        });
+      });
+
+      btnOnlineRematch.addEventListener('click', () => {
+        if (socket) socket.emit('return_lobby');
+        overlay.classList.remove('hidden');
+        overlayStandings.classList.add('hidden');
+        overlayBadge.textContent = 'ONLINE LOBBY';
+        overlayTitle.textContent = `ルーム ${onlineRoom?.code || ''}`;
+        overlaySub.textContent = '準備ができたら「対戦スタート」を押してください。';
+      });
+
+      document.getElementById('btn-leave-room').addEventListener('click', () => {
+        if (socket) socket.emit('leave_room');
+        onlineRoom = null;
+        renderOnlineLobby();
+        setMode('online');
+      });
+
+      // =========================================================
+      // Keyboard & UI Events
+      // =========================================================
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+        if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space'].includes(e.code)) e.preventDefault();
+        if (e.code === 'KeyP' && (globalState === 'playing' || globalState === 'paused')) { togglePause(); return; }
+        if (e.code === 'KeyR' && gameMode !== 'online' && globalState !== 'idle') { startLocalGame(); return; }
+        if (globalState !== 'playing' || p1.status !== 'playing') return;
+
+        switch (e.code) {
+          case 'ArrowLeft': case 'KeyA': p1.move(0, -1); break;
+          case 'ArrowRight': case 'KeyD': p1.move(0, 1); break;
+          case 'ArrowDown': case 'KeyS':
+            if (p1.move(1, 0, false)) { p1.score += 1; p1.fallTimer = 0; updateAllUI(); }
+            break;
+          case 'ArrowUp': case 'KeyX': case 'KeyW': case 'KeyE': p1.rotate(1); break;
+          case 'KeyZ': case 'KeyQ': p1.rotate(-1); break;
+          case 'Space': p1.hardDrop(); break;
+        }
+      });
+
+      document.querySelectorAll('[data-act]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (globalState !== 'playing' || p1.status !== 'playing') return;
+          const act = btn.dataset.act;
+          if (act === 'left') p1.move(0, -1);
+          else if (act === 'right') p1.move(0, 1);
+          else if (act === 'down') p1.move(1, 0, false);
+          else if (act === 'rotL') p1.rotate(-1);
+          else if (act === 'rotR') p1.rotate(1);
+          else if (act === 'drop') p1.hardDrop();
+        });
+      });
+
+      Object.entries(modeBtns).forEach(([k, btn]) => btn.addEventListener('click', () => setMode(k)));
+
+      boardSizeSelect.addEventListener('change', () => {
+        applyBoardDimensions(boardSizeSelect.value);
+        if (gameMode === 'online' && socket && onlineRoom && onlineRoom.hostId === socket.id) {
+          socket.emit('set_board_size', { boardSize: boardSizeSelect.value });
+        } else {
+          setMode(gameMode);
+        }
+      });
+
+      btnStart.addEventListener('click', () => {
+        if (globalState === 'paused') togglePause();
+        else startLocalGame();
+      });
+      btnPause.addEventListener('click', () => {
+        if (globalState === 'playing' || globalState === 'paused') togglePause();
+      });
+      document.getElementById('btn-restart').addEventListener('click', () => startLocalGame());
+
+      const btnSound = document.getElementById('btn-sound');
+      btnSound.addEventListener('click', () => {
+        sfx.enabled = !sfx.enabled;
+        btnSound.textContent = sfx.enabled ? '🔊 SE' : '🔇 OFF';
+      });
+
+      window.addEventListener('resize', () => {
+        computeLayout();
+        const now = performance.now();
+        p1.draw(now);
+        for (const c of getActivePeers()) c.draw(now);
+      });
+
+      // Init
+      bgm.init();
+      applyBoardDimensions(boardSizeSelect.value);
+      setMode('solo');
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
