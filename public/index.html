@@ -641,13 +641,19 @@
         </div>
 
         <div class="card">
-          <div class="card-title">操作方法</div>
+          <div class="card-title">
+            <span>操作方法</span>
+            <span id="gamepad-status" style="font-size:10px;color:var(--muted);">🎮 未接続</span>
+          </div>
           <div class="grid2" style="font-size:11.5px;color:var(--muted);">
             <div><span class="kbd">←</span> <span class="kbd">→</span> 移動</div>
             <div><span class="kbd">↓</span> 高速落下</div>
             <div><span class="kbd">↑</span> <span class="kbd">X</span> 右回転</div>
             <div><span class="kbd">Z</span> <span class="kbd">Q</span> 左回転</div>
             <div style="grid-column:span 2;"><span class="kbd">Space</span> 即落下 / <span class="kbd">P</span> 一時停止</div>
+            <div style="grid-column:span 2;border-top:1px solid var(--border);padding-top:5px;margin-top:2px;font-size:11px;">
+              🎮 <strong style="color:var(--fg);">パッド:</strong> 十字/スティック移動・A/×右回転・B/○/L1左回転・上/R1即落下・Start停止
+            </div>
           </div>
         </div>
 
@@ -2351,10 +2357,125 @@
         drawMiniPiece(vsNextCtx, 52, p1.nextQueue[0]);
       }
 
+      // =========================================================
+      // Gamepad API Support (Switch Pro / PS / Xbox / USB Pad)
+      // =========================================================
+      const gamepadStatusEl = document.getElementById('gamepad-status');
+      const gpState = {
+        prev: { rotR: false, rotL: false, drop: false, start: false },
+        holdDir: 0,      // -1: left, 1: right, 0: none
+        dasTimer: 0,
+        arrTimer: 0,
+        downTimer: 0,
+        connected: false,
+      };
+      const GP_DAS = 150; // ms before auto-repeat starts
+      const GP_ARR = 45;  // ms per repeat step
+
+      function updateGamepadBadge(connected) {
+        if (gpState.connected === connected) return;
+        gpState.connected = connected;
+        if (gamepadStatusEl) {
+          gamepadStatusEl.textContent = connected ? '🎮 接続中' : '🎮 未接続';
+          gamepadStatusEl.style.color = connected ? '#22c55e' : 'var(--muted)';
+        }
+      }
+
+      window.addEventListener('gamepadconnected', () => updateGamepadBadge(true));
+      window.addEventListener('gamepaddisconnected', () => {
+        const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+        updateGamepadBadge(pads.length > 0);
+      });
+
+      function pollGamepad(dt) {
+        if (!navigator.getGamepads) return;
+        const pads = navigator.getGamepads();
+        let pad = null;
+        for (let i = 0; i < pads.length; i++) {
+          if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
+        }
+        updateGamepadBadge(Boolean(pad));
+        if (!pad) return;
+
+        const btn = (idx) => Boolean(pad.buttons[idx] && pad.buttons[idx].pressed);
+        const axX = pad.axes && pad.axes.length > 0 ? pad.axes[0] : 0;
+        const axY = pad.axes && pad.axes.length > 1 ? pad.axes[1] : 0;
+
+        const left = btn(14) || axX < -0.5;
+        const right = btn(15) || axX > 0.5;
+        const down = btn(13) || axY > 0.5;
+        const drop = btn(12) || btn(5); // D-Pad Up or R1/RB
+        const rotR = btn(0) || btn(7);  // A/Cross or R2/RT
+        const rotL = btn(1) || btn(2) || btn(4); // B/Circle, X/Square, or L1/LB
+        const startBtn = btn(9);        // Start / + / Options
+
+        // Start / Pause edge trigger
+        if (startBtn && !gpState.prev.start) {
+          if (globalState === 'playing' || globalState === 'paused') {
+            togglePause();
+          } else if (gameMode !== 'online') {
+            startLocalGame();
+          }
+        }
+        gpState.prev.start = startBtn;
+
+        if (globalState !== 'playing' || p1.status !== 'playing') {
+          gpState.prev.rotR = rotR;
+          gpState.prev.rotL = rotL;
+          gpState.prev.drop = drop;
+          gpState.holdDir = 0;
+          return;
+        }
+
+        // Left / Right with DAS & ARR
+        const dir = left && !right ? -1 : right && !left ? 1 : 0;
+        if (dir !== gpState.holdDir) {
+          gpState.holdDir = dir;
+          gpState.dasTimer = 0;
+          gpState.arrTimer = 0;
+          if (dir !== 0) p1.move(0, dir);
+        } else if (dir !== 0) {
+          gpState.dasTimer += dt;
+          if (gpState.dasTimer >= GP_DAS) {
+            gpState.arrTimer += dt;
+            if (gpState.arrTimer >= GP_ARR) {
+              gpState.arrTimer -= GP_ARR;
+              p1.move(0, dir);
+            }
+          }
+        }
+
+        // Soft Drop
+        if (down) {
+          gpState.downTimer += dt;
+          if (gpState.downTimer >= 45) {
+            gpState.downTimer = 0;
+            if (p1.move(1, 0, false)) {
+              p1.score += 1;
+              p1.fallTimer = 0;
+              updateAllUI();
+            }
+          }
+        } else {
+          gpState.downTimer = 45;
+        }
+
+        // Edge-triggered actions
+        if (rotR && !gpState.prev.rotR) p1.rotate(1);
+        if (rotL && !gpState.prev.rotL) p1.rotate(-1);
+        if (drop && !gpState.prev.drop) p1.hardDrop();
+
+        gpState.prev.rotR = rotR;
+        gpState.prev.rotL = rotL;
+        gpState.prev.drop = drop;
+      }
+
       function loop(now) {
         if (!lastFrameTime) lastFrameTime = now;
         const dt = Math.min(50, now - lastFrameTime);
         lastFrameTime = now;
+
+        pollGamepad(dt);
 
         const activePeers = getActivePeers();
         if (globalState === 'playing') {
