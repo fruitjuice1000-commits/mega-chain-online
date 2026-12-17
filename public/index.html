@@ -2390,32 +2390,42 @@
       function pollGamepad(dt) {
         if (!navigator.getGamepads) return;
         const pads = navigator.getGamepads();
-        let pad = null;
+        const activePads = [];
         for (let i = 0; i < pads.length; i++) {
-          if (pads[i] && pads[i].connected) { pad = pads[i]; break; }
+          if (pads[i] && pads[i].connected) activePads.push(pads[i]);
         }
-        updateGamepadBadge(Boolean(pad));
-        if (!pad) return;
+        updateGamepadBadge(activePads.length > 0);
+        if (activePads.length === 0) return;
 
-        const btn = (idx) => Boolean(pad.buttons[idx] && pad.buttons[idx].pressed);
-        const axX = pad.axes && pad.axes.length > 0 ? pad.axes[0] : 0;
-        const axY = pad.axes && pad.axes.length > 1 ? pad.axes[1] : 0;
+        // 全接続コントローラーの入力を合算（仮想パッドがスロット0にあっても本物を拾える）
+        let left = false, right = false, down = false, drop = false, rotR = false, rotL = false, startBtn = false;
+        for (const pad of activePads) {
+          const btn = (idx) => Boolean(pad.buttons[idx] && (pad.buttons[idx].pressed || pad.buttons[idx].value > 0.5));
+          const ax = (idx) => (pad.axes && pad.axes.length > idx ? pad.axes[idx] : 0);
 
-        const left = btn(14) || axX < -0.5;
-        const right = btn(15) || axX > 0.5;
-        const down = btn(13) || axY > 0.5;
-        const drop = btn(12) || btn(5); // D-Pad Up or R1/RB
-        const rotR = btn(0) || btn(7);  // A/Cross or R2/RT
-        const rotL = btn(1) || btn(2) || btn(4); // B/Circle, X/Square, or L1/LB
-        const startBtn = btn(9);        // Start / + / Options
+          if (btn(14) || ax(0) < -0.45 || ax(6) < -0.5) left = true;
+          if (btn(15) || ax(0) > 0.45 || ax(6) > 0.5) right = true;
+          if (btn(13) || ax(1) > 0.45 || ax(7) > 0.5) down = true;
+          if (btn(12) || btn(5) || ax(7) < -0.5) drop = true; // D-Pad Up or R1/RB
+          if (btn(0) || btn(7)) rotR = true;                  // A/Cross or R2/RT
+          if (btn(1) || btn(2) || btn(4)) rotL = true;        // B/Circle, X/Square, or L1/LB
+          if (btn(9) || btn(8)) startBtn = true;              // Start / Menu / View
+        }
 
-        // Start / Pause edge trigger
-        if (startBtn && !gpState.prev.start) {
+        // Start / Pause (または待機・リザルト画面でのAボタンで即開始)
+        const startPressed = (startBtn && !gpState.prev.start) ||
+          (globalState !== 'playing' && rotR && !gpState.prev.rotR);
+        if (startPressed) {
           if (globalState === 'playing' || globalState === 'paused') {
             togglePause();
           } else if (gameMode !== 'online') {
             startLocalGame();
           }
+          gpState.prev.start = startBtn;
+          gpState.prev.rotR = rotR;
+          gpState.prev.rotL = rotL;
+          gpState.prev.drop = drop;
+          return;
         }
         gpState.prev.start = startBtn;
 
