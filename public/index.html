@@ -687,7 +687,7 @@
       let PLAY_ROWS = 24;
       const BUFFER_ROWS = 2;
       let TOTAL_ROWS = PLAY_ROWS + BUFFER_ROWS;
-      const LOCK_DELAY = 350;
+      const LOCK_DELAY = 250; // 接地後の横移動・回転猶予（0.25秒）
 
       const COLOR_PALETTES = {
         standard: [
@@ -988,6 +988,7 @@
           this.currentPiece = { r: 0, c: Math.floor(COLS / 2) - 1, cells };
           this.fallTimer = 0;
           this.lockTimer = 0;
+          this.lockResets = 0;
           this.cpuPlan = null;
           if (!this.canPlace(this.currentPiece.r, this.currentPiece.c)) {
             this.status = 'gameover';
@@ -1017,7 +1018,10 @@
             this.currentPiece.c += dc;
             if (dc !== 0) {
               if (playSound && !this.isCPU) sfx.move();
-              this.lockTimer = 0;
+              if (!this.canPlace(this.currentPiece.r + 1, this.currentPiece.c) && this.lockResets < 10) {
+                this.lockTimer = 0;
+                this.lockResets++;
+              }
             }
             return true;
           }
@@ -1028,6 +1032,10 @@
           if (this.status !== 'playing' || !this.currentPiece) return;
           const [tl, tr, bl, br] = this.currentPiece.cells;
           this.currentPiece.cells = dir === 1 ? [bl, tl, br, tr] : [tr, br, tl, bl];
+          if (!this.canPlace(this.currentPiece.r + 1, this.currentPiece.c) && this.lockResets < 10) {
+            this.lockTimer = 0;
+            this.lockResets++;
+          }
           if (playSound && !this.isCPU) sfx.rotate();
         }
 
@@ -1496,14 +1504,17 @@
         update(dt) {
           if (!this.isRemote && this.status === 'playing' && this.currentPiece) {
             if (this.isCPU) this.updateCPU(dt);
-            this.fallTimer += dt;
-            const interval = this.getDropInterval();
-            if (this.fallTimer >= interval) {
+            const grounded = !this.canPlace(this.currentPiece.r + 1, this.currentPiece.c);
+            if (!grounded) {
+              this.lockTimer = 0;
+              this.fallTimer += dt;
+              const interval = this.getDropInterval();
+              if (this.fallTimer >= interval) {
+                this.fallTimer = 0;
+                this.move(1, 0, false);
+              }
+            } else {
               this.fallTimer = 0;
-              if (!this.move(1, 0, false)) this.lockTimer += interval;
-              else this.lockTimer = 0;
-            }
-            if (this.currentPiece && !this.canPlace(this.currentPiece.r + 1, this.currentPiece.c)) {
               this.lockTimer += dt;
               if (this.lockTimer >= LOCK_DELAY) {
                 if (!this.isCPU) sfx.drop();
