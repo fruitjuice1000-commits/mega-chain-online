@@ -38,11 +38,21 @@ function sanitizeName(name) {
   return s || 'Player';
 }
 
+function normalizeBoardSize(v) {
+  if (v === '8x16' || v === '14x28') return v;
+  return '12x24';
+}
+
+function normalizePieceMode(v) {
+  return v === '2cell' ? '2cell' : '4cell';
+}
+
 function serializeRoom(room) {
   return {
     code: room.code,
     hostId: room.hostId,
     boardSize: room.boardSize,
+    pieceMode: room.pieceMode,
     status: room.status, // 'lobby' | 'playing' | 'finished'
     players: room.players.map((p) => ({
       id: p.id,
@@ -138,14 +148,16 @@ io.on('connection', (socket) => {
   }
 
   // Create room
-  socket.on('create_room', ({ name, boardSize } = {}, cb) => {
+  socket.on('create_room', ({ name, boardSize, pieceMode } = {}, cb) => {
     leaveCurrentRoom();
     const code = generateRoomCode();
-    const size = boardSize === '14x28' ? '14x28' : '12x24';
+    const size = normalizeBoardSize(boardSize);
+    const pMode = normalizePieceMode(pieceMode);
     const room = {
       code,
       hostId: socket.id,
       boardSize: size,
+      pieceMode: pMode,
       status: 'lobby',
       players: [
         {
@@ -205,7 +217,16 @@ io.on('connection', (socket) => {
     if (!currentRoomCode) return;
     const room = rooms.get(currentRoomCode);
     if (!room || room.hostId !== socket.id || room.status === 'playing') return;
-    room.boardSize = boardSize === '14x28' ? '14x28' : '12x24';
+    room.boardSize = normalizeBoardSize(boardSize);
+    broadcastRoom(room);
+  });
+
+  // Host updates piece mode (4cell / 2cell) in lobby
+  socket.on('set_piece_mode', ({ pieceMode } = {}) => {
+    if (!currentRoomCode) return;
+    const room = rooms.get(currentRoomCode);
+    if (!room || room.hostId !== socket.id || room.status === 'playing') return;
+    room.pieceMode = normalizePieceMode(pieceMode);
     broadcastRoom(room);
   });
 
@@ -235,6 +256,7 @@ io.on('connection', (socket) => {
     io.to(room.code).emit('match_started', {
       room: serializeRoom(room),
       boardSize: room.boardSize,
+      pieceMode: room.pieceMode,
       seed,
     });
     if (typeof cb === 'function') cb({ ok: true });
