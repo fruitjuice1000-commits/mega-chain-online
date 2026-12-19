@@ -433,8 +433,13 @@
           <button id="mode-online" type="button">🌐 オンライン</button>
         </div>
         <select id="board-size" class="select-ctl" title="フィールドサイズ">
+          <option value="8x16">盤面: 8×16</option>
           <option value="12x24" selected>盤面: 12×24</option>
           <option value="14x28">盤面: 14×28</option>
+        </select>
+        <select id="piece-mode" class="select-ctl" title="落下パーツの形状">
+          <option value="4cell" selected>パーツ: 4マス (2×2)</option>
+          <option value="2cell">パーツ: 2マス (1×2)</option>
         </select>
         <select id="color-mode" class="select-ctl" title="カラーモード切替（色覚サポート）">
           <option value="standard" selected>🎨 標準</option>
@@ -597,7 +602,7 @@
       <aside>
         <div class="grid2">
           <div class="card" style="display:flex;flex-direction:column;align-items:center;">
-            <div class="card-title" style="width:100%;"><span>NEXT</span><span>2×2</span></div>
+            <div class="card-title" style="width:100%;"><span>NEXT</span><span id="next-mode-label">2×2</span></div>
             <div style="display:flex;align-items:center;gap:8px;">
               <canvas id="next1-canvas" width="52" height="52" style="border-radius:4px;border:1px solid var(--border);"></canvas>
               <canvas id="next2-canvas" width="40" height="40" style="border-radius:4px;border:1px solid var(--border);opacity:0.75;"></canvas>
@@ -665,8 +670,8 @@
         <div class="card">
           <div class="card-title">ルール早見表</div>
           <ul class="rules-list">
-            <li><strong>大マス (2×2)</strong>：同色を四角く並べて合体。上から同色を当てると周囲12マス爆破！</li>
-            <li><strong>導火線連鎖</strong>：大マスと繋がる同色1マスは<strong>太い線</strong>で表示され、上下左右4マスを十字連鎖爆破！</li>
+            <li><strong>大マス (2×2)</strong>：同色を四角く並べて合体。上から同色を<strong>ハードドロップ</strong>で当てると周囲12マス爆破！（ソフトドロップ・自然落下では起爆しません）</li>
+            <li><strong>導火線連鎖</strong>：大マスと繋がる同色1マスは<strong>太い線</strong>で表示され、導火線への同色<strong>ハードドロップ</strong>でも起爆し十字連鎖爆破！（非導火線マスは起爆しません）</li>
             <li><strong>大大マス (4×4)</strong>：大マス4個で合体。<strong>5手後</strong>に周囲8×8大爆発＆お邪魔<strong>×3倍</strong>（導火線なし）。</li>
             <li><strong>お邪魔均等分配</strong>：残りの相手全員に均等割り（端数消滅）。ランダム<strong>2色</strong>の通常パーツが下からせり上がります。</li>
             <li><strong>敗北条件</strong>：<span id="rule-gameover-row">25</span>段目（赤点線より上）に留まると終了。</li>
@@ -688,6 +693,8 @@
       const BUFFER_ROWS = 2;
       let TOTAL_ROWS = PLAY_ROWS + BUFFER_ROWS;
       const LOCK_DELAY = 250; // 接地後の横移動・回転猶予（0.25秒）
+      let pieceMode = '4cell'; // '4cell' | '2cell'
+      const DIR_OFFSETS = [[-1, 0], [0, 1], [1, 0], [0, -1]]; // 0:上, 1:右, 2:下, 3:左
 
       const COLOR_PALETTES = {
         standard: [
@@ -872,6 +879,13 @@
         return arr;
       }
 
+      function generateTwoCellColors() {
+        return [
+          Math.floor(Math.random() * COLORS.length),
+          Math.floor(Math.random() * COLORS.length),
+        ];
+      }
+
       function calculateChainGarbage(chainCount, clearedCells, hasMegaInChain) {
         if (chainCount <= 0) return 0;
         const chainBase = Math.round(2 * chainCount * chainCount);
@@ -938,9 +952,17 @@
             b.size,
             b.countdown || 0,
           ]);
+          let piece = null;
+          if (this.currentPiece) {
+            if (this.currentPiece.dir !== undefined) {
+              piece = [this.currentPiece.r, this.currentPiece.c, this.currentPiece.dir, ...this.currentPiece.colors];
+            } else {
+              piece = [this.currentPiece.r, this.currentPiece.c, ...this.currentPiece.cells];
+            }
+          }
           return {
             blocks,
-            piece: this.currentPiece ? [this.currentPiece.r, this.currentPiece.c, ...this.currentPiece.cells] : null,
+            piece,
             score: this.score,
             incomingGarbage: this.incomingGarbage,
           };
@@ -964,11 +986,20 @@
             this.placeBlock(blk);
           }
           if (snap.piece) {
-            this.currentPiece = {
-              r: snap.piece[0],
-              c: snap.piece[1],
-              cells: [snap.piece[2], snap.piece[3], snap.piece[4], snap.piece[5]],
-            };
+            if (snap.piece.length === 5) {
+              this.currentPiece = {
+                r: snap.piece[0],
+                c: snap.piece[1],
+                dir: snap.piece[2],
+                colors: [snap.piece[3], snap.piece[4]],
+              };
+            } else {
+              this.currentPiece = {
+                r: snap.piece[0],
+                c: snap.piece[1],
+                cells: [snap.piece[2], snap.piece[3], snap.piece[4], snap.piece[5]],
+              };
+            }
           } else {
             this.currentPiece = null;
           }
@@ -983,9 +1014,15 @@
         }
 
         spawnPiece() {
-          while (this.nextQueue.length < 3) this.nextQueue.push(generatePieceColors());
-          const cells = this.nextQueue.shift();
-          this.currentPiece = { r: 0, c: Math.floor(COLS / 2) - 1, cells };
+          if (pieceMode === '2cell') {
+            while (this.nextQueue.length < 3) this.nextQueue.push(generateTwoCellColors());
+            const colors = this.nextQueue.shift();
+            this.currentPiece = { r: 1, c: Math.floor(COLS / 2) - 1, dir: 1, colors };
+          } else {
+            while (this.nextQueue.length < 3) this.nextQueue.push(generatePieceColors());
+            const cells = this.nextQueue.shift();
+            this.currentPiece = { r: 0, c: Math.floor(COLS / 2) - 1, cells };
+          }
           this.fallTimer = 0;
           this.lockTimer = 0;
           this.lockResets = 0;
@@ -999,7 +1036,36 @@
           if (this.isCPU) this.cpuPlan = this.computeCPUPlan();
         }
 
-        canPlace(r, c) {
+        getPieceCells(r, c, dir) {
+          if (!this.currentPiece) return [];
+          if (this.currentPiece.dir !== undefined) {
+            const d = dir !== undefined ? dir : this.currentPiece.dir;
+            const [dr, dc] = DIR_OFFSETS[d];
+            return [
+              { r, c, color: this.currentPiece.colors[0] },
+              { r: r + dr, c: c + dc, color: this.currentPiece.colors[1] },
+            ];
+          }
+          const cells = this.currentPiece.cells;
+          return [
+            { r, c, color: cells[0] },
+            { r, c: c + 1, color: cells[1] },
+            { r: r + 1, c, color: cells[2] },
+            { r: r + 1, c: c + 1, color: cells[3] },
+          ];
+        }
+
+        canPlace(r, c, dir = undefined) {
+          if (this.currentPiece && this.currentPiece.dir !== undefined) {
+            const d = dir !== undefined ? dir : this.currentPiece.dir;
+            const [dr, dc] = DIR_OFFSETS[d];
+            const pts = [[r, c], [r + dr, c + dc]];
+            for (const [nr, nc] of pts) {
+              if (nc < 0 || nc >= COLS || nr < 0 || nr >= TOTAL_ROWS) return false;
+              if (this.grid[nr][nc] !== null) return false;
+            }
+            return true;
+          }
           for (let dr = 0; dr < 2; dr++) {
             for (let dc = 0; dc < 2; dc++) {
               const nr = r + dr;
@@ -1030,6 +1096,24 @@
 
         rotate(dir, playSound = true) {
           if (this.status !== 'playing' || !this.currentPiece) return;
+          if (this.currentPiece.dir !== undefined) {
+            const nextDir = (this.currentPiece.dir + (dir === 1 ? 1 : 3)) % 4;
+            const kicks = [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0]];
+            for (const [kr, kc] of kicks) {
+              if (this.canPlace(this.currentPiece.r + kr, this.currentPiece.c + kc, nextDir)) {
+                this.currentPiece.r += kr;
+                this.currentPiece.c += kc;
+                this.currentPiece.dir = nextDir;
+                if (!this.canPlace(this.currentPiece.r + 1, this.currentPiece.c) && this.lockResets < 10) {
+                  this.lockTimer = 0;
+                  this.lockResets++;
+                }
+                if (playSound && !this.isCPU) sfx.rotate();
+                return;
+              }
+            }
+            return;
+          }
           const [tl, tr, bl, br] = this.currentPiece.cells;
           this.currentPiece.cells = dir === 1 ? [bl, tl, br, tr] : [tr, br, tl, bl];
           if (!this.canPlace(this.currentPiece.r + 1, this.currentPiece.c) && this.lockResets < 10) {
@@ -1048,7 +1132,7 @@
           }
           this.score += dropped;
           if (!this.isCPU) sfx.drop();
-          this.lockCurrentPiece();
+          this.lockCurrentPiece(true);
         }
 
         getGhostRow() {
@@ -1178,15 +1262,16 @@
           return { mergedBig, mergedMega };
         }
 
-        findTopTriggeredBigs(movedIds) {
+        findHardDropTriggers(placedIds, preFuseIds) {
           const triggered = new Map();
           for (let r = 0; r < TOTAL_ROWS - 1; r++) {
             for (let c = 0; c < COLS; c++) {
               const top = this.grid[r][c];
-              if (!top || !movedIds.has(top.id) || top.color < 0) continue;
+              if (!top || !placedIds.has(top.id) || top.color < 0) continue;
               if (r !== top.rootR + top.size - 1) continue;
               const below = this.grid[r + 1][c];
-              if (below && below.type === 'big' && below.color === top.color) {
+              if (!below || below.color !== top.color) continue;
+              if (below.type === 'big' || (below.type === 'single' && preFuseIds.has(below.id))) {
                 triggered.set(below.id, below);
               }
             }
@@ -1251,24 +1336,24 @@
           this.screenShake = Math.max(this.screenShake, 4.5);
         }
 
-        async lockCurrentPiece() {
+        async lockCurrentPiece(isHardDrop = false) {
           if (!this.currentPiece) return;
           this.status = 'resolving';
           this.overflowedByRise = false;
 
+          const preFuseIds = isHardDrop ? this.computeFuseSet() : new Set();
           const placedIds = new Set();
-          const { r, c, cells } = this.currentPiece;
-          const offsets = [[0, 0, cells[0]], [0, 1, cells[1]], [1, 0, cells[2]], [1, 1, cells[3]]];
-          for (const [dr, dc, color] of offsets) {
-            const blk = { id: this.nextBlockId++, type: 'single', color, rootR: r + dr, rootC: c + dc, size: 1 };
+          const pieceCells = this.getPieceCells(this.currentPiece.r, this.currentPiece.c);
+          for (const pc of pieceCells) {
+            const blk = { id: this.nextBlockId++, type: 'single', color: pc.color, rootR: pc.r, rootC: pc.c, size: 1 };
             this.placeBlock(blk);
             placedIds.add(blk.id);
           }
           this.currentPiece = null;
           this.dropsCount++;
 
-          let movedIds = this.applyGravity(placedIds);
-          let detonateQueue = this.findTopTriggeredBigs(movedIds);
+          this.applyGravity(placedIds);
+          let detonateQueue = isHardDrop ? this.findHardDropTriggers(placedIds, preFuseIds) : [];
 
           const mergeRes = this.checkAndApplyMerges();
           if (mergeRes.mergedBig > 0 || mergeRes.mergedMega > 0) {
@@ -1393,15 +1478,13 @@
             if (nextWaveMap.size > 0) {
               detonateQueue = this.dedupeExisting(Array.from(nextWaveMap.values()));
             } else {
-              const fellIds = this.applyGravity();
-              const newlyTriggered = this.findTopTriggeredBigs(fellIds);
+              this.applyGravity();
               const m2 = this.checkAndApplyMerges();
               if (m2.mergedBig > 0 || m2.mergedMega > 0) {
                 this.applyGravity();
                 await sleep(125);
               }
-              detonateQueue = this.dedupeExisting(newlyTriggered);
-              if (detonateQueue.length > 0) await sleep(160);
+              detonateQueue = [];
             }
           }
 
@@ -1614,8 +1697,8 @@
           ctx.fillStyle = 'rgba(239, 68, 68, 0.14)';
           ctx.fillRect(0, 0, w, BUFFER_ROWS * cs);
 
-          const colStep = COLS === 12 ? 4 : Math.floor(COLS / 2);
-          const rowStep = PLAY_ROWS === 24 ? 6 : 7;
+          const colStep = COLS === 8 ? 4 : COLS === 12 ? 4 : 7;
+          const rowStep = PLAY_ROWS === 16 ? 4 : PLAY_ROWS === 24 ? 6 : 7;
           ctx.lineWidth = 1;
           for (let c = 1; c < COLS; c++) {
             ctx.strokeStyle = c % colStep === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.055)';
@@ -1649,24 +1732,46 @@
           }
 
           if (this.currentPiece && (this.isRemote || this.status === 'playing' || globalState === 'paused')) {
-            const offsets = [
-              [0, 0, this.currentPiece.cells[0]], [0, 1, this.currentPiece.cells[1]],
-              [1, 0, this.currentPiece.cells[2]], [1, 1, this.currentPiece.cells[3]],
-            ];
-            if (!this.isCPU && !this.isRemote) {
-              const ghostR = this.getGhostRow();
-              ctx.fillStyle = 'rgba(255,255,255,0.035)';
-              ctx.fillRect(this.currentPiece.c * cs, 0, 2 * cs, h);
-              for (const [dr, dc, colIdx] of offsets) {
-                drawSingleCell(ctx, (this.currentPiece.c + dc) * cs, (ghostR + dr) * cs, cs, colIdx, 0.24);
+            if (this.currentPiece.dir !== undefined) {
+              if (!this.isCPU && !this.isRemote) {
+                const ghostR = this.getGhostRow();
+                const ghostCells = this.getPieceCells(ghostR, this.currentPiece.c);
+                const colsUsed = new Set(ghostCells.map((gc) => gc.c));
+                ctx.fillStyle = 'rgba(255,255,255,0.035)';
+                for (const colIdx of colsUsed) {
+                  ctx.fillRect(colIdx * cs, 0, cs, h);
+                }
+                for (const gc of ghostCells) {
+                  drawSingleCell(ctx, gc.c * cs, gc.r * cs, cs, gc.color, 0.24);
+                }
               }
+              const activeCells = this.getPieceCells(this.currentPiece.r, this.currentPiece.c);
+              for (const ac of activeCells) {
+                drawSingleCell(ctx, ac.c * cs, ac.r * cs, cs, ac.color, 1);
+              }
+              ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+              ctx.lineWidth = 1.4;
+              ctx.strokeRect(this.currentPiece.c * cs + 0.5, this.currentPiece.r * cs + 0.5, cs - 1, cs - 1);
+            } else {
+              const offsets = [
+                [0, 0, this.currentPiece.cells[0]], [0, 1, this.currentPiece.cells[1]],
+                [1, 0, this.currentPiece.cells[2]], [1, 1, this.currentPiece.cells[3]],
+              ];
+              if (!this.isCPU && !this.isRemote) {
+                const ghostR = this.getGhostRow();
+                ctx.fillStyle = 'rgba(255,255,255,0.035)';
+                ctx.fillRect(this.currentPiece.c * cs, 0, 2 * cs, h);
+                for (const [dr, dc, colIdx] of offsets) {
+                  drawSingleCell(ctx, (this.currentPiece.c + dc) * cs, (ghostR + dr) * cs, cs, colIdx, 0.24);
+                }
+              }
+              for (const [dr, dc, colIdx] of offsets) {
+                drawSingleCell(ctx, (this.currentPiece.c + dc) * cs, (this.currentPiece.r + dr) * cs, cs, colIdx, 1);
+              }
+              ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+              ctx.lineWidth = 1.2;
+              ctx.strokeRect(this.currentPiece.c * cs + 0.5, this.currentPiece.r * cs + 0.5, 2 * cs - 1, 2 * cs - 1);
             }
-            for (const [dr, dc, colIdx] of offsets) {
-              drawSingleCell(ctx, (this.currentPiece.c + dc) * cs, (this.currentPiece.r + dr) * cs, cs, colIdx, 1);
-            }
-            ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-            ctx.lineWidth = 1.2;
-            ctx.strokeRect(this.currentPiece.c * cs + 0.5, this.currentPiece.r * cs + 0.5, 2 * cs - 1, 2 * cs - 1);
           }
 
           for (const fc of this.flashCells) {
@@ -1809,10 +1914,16 @@
         context.fillRect(0, 0, size, size);
         if (!cells) return;
         const pad = 4, cs = (size - pad * 2) / 2;
-        drawSingleCell(context, pad, pad, cs, cells[0]);
-        drawSingleCell(context, pad + cs, pad, cs, cells[1]);
-        drawSingleCell(context, pad, pad + cs, cs, cells[2]);
-        drawSingleCell(context, pad + cs, pad + cs, cs, cells[3]);
+        if (cells.length === 2) {
+          const cy = Math.floor((size - cs) / 2);
+          drawSingleCell(context, pad, cy, cs, cells[0]);
+          drawSingleCell(context, pad + cs, cy, cs, cells[1]);
+        } else {
+          drawSingleCell(context, pad, pad, cs, cells[0]);
+          drawSingleCell(context, pad + cs, pad, cs, cells[1]);
+          drawSingleCell(context, pad, pad + cs, cs, cells[2]);
+          drawSingleCell(context, pad + cs, pad + cs, cs, cells[3]);
+        }
       }
 
       // =========================================================
@@ -1845,6 +1956,8 @@
       const sizeTitle = document.getElementById('size-title');
       const ruleGameoverRow = document.getElementById('rule-gameover-row');
       const boardSizeSelect = document.getElementById('board-size');
+      const pieceModeSelect = document.getElementById('piece-mode');
+      const nextModeLabel = document.getElementById('next-mode-label');
       const modeBtns = {
         solo: document.getElementById('mode-solo'),
         cpu: document.getElementById('mode-cpu'),
@@ -1951,11 +2064,15 @@
           if (room.boardSize !== `${COLS}x${PLAY_ROWS}`) {
             applyBoardDimensions(room.boardSize);
           }
+          if (room.pieceMode && room.pieceMode !== pieceMode) {
+            applyPieceMode(room.pieceMode);
+          }
         });
 
-        socket.on('match_started', ({ room, boardSize }) => {
+        socket.on('match_started', ({ room, boardSize, pieceMode: pm }) => {
           onlineRoom = room;
           applyBoardDimensions(boardSize);
+          if (pm) applyPieceMode(pm);
           startOnlineMatch();
         });
 
@@ -2029,7 +2146,8 @@
         lobbyEntry.classList.add('hidden');
         lobbyRoom.classList.remove('hidden');
         roomCodeDisplay.textContent = onlineRoom.code;
-        roomSizeLabel.textContent = `盤面: ${onlineRoom.boardSize.replace('x', '×')}`;
+        const pmText = (onlineRoom.pieceMode || '4cell') === '2cell' ? '2マス' : '4マス';
+        roomSizeLabel.textContent = `盤面: ${onlineRoom.boardSize.replace('x', '×')} / ${pmText}`;
 
         const isHost = socket && onlineRoom.hostId === socket.id;
         btnOnlineStart.classList.toggle('hidden', !(isHost && onlineRoom.status === 'lobby'));
@@ -2209,9 +2327,18 @@
         updateAllUI();
       }
 
+      function applyPieceMode(mode) {
+        pieceMode = mode === '2cell' ? '2cell' : '4cell';
+        pieceModeSelect.value = pieceMode;
+        if (nextModeLabel) nextModeLabel.textContent = pieceMode === '2cell' ? '1×2' : '2×2';
+        p1.reset();
+        peers.forEach((p) => p.reset());
+      }
+
       function applyBoardDimensions(sizeKey) {
-        if (sizeKey === '14x28') { COLS = 14; PLAY_ROWS = 28; }
-        else { COLS = 12; PLAY_ROWS = 24; }
+        if (sizeKey === '8x16') { COLS = 8; PLAY_ROWS = 16; }
+        else if (sizeKey === '14x28') { COLS = 14; PLAY_ROWS = 28; }
+        else { COLS = 12; PLAY_ROWS = 24; sizeKey = '12x24'; }
         TOTAL_ROWS = PLAY_ROWS + BUFFER_ROWS;
         bestScore = Number(localStorage.getItem(getBestKey()) || 0);
         const label = `${COLS}×${PLAY_ROWS}`;
@@ -2231,21 +2358,21 @@
 
         if (peerCount === 0) {
           const availW = Math.min(window.innerWidth - 36, 380);
-          const maxSolo = COLS <= 12 ? 25 : 22;
+          const maxSolo = COLS <= 8 ? 34 : COLS <= 12 ? 25 : 22;
           const cs = Math.max(12, Math.min(maxSolo, byH, Math.floor(availW / COLS)));
           p1.resize(cs);
           peers.forEach((c) => c.resize(cs));
         } else if (peerCount === 1) {
           const availW = Math.min(window.innerWidth - 110, 680);
-          const maxCpu = COLS <= 12 ? 21 : 18;
+          const maxCpu = COLS <= 8 ? 28 : COLS <= 12 ? 21 : 18;
           const cs = Math.max(10, Math.min(maxCpu, byH, Math.floor(availW / (COLS * 2))));
           p1.resize(cs);
           peers.forEach((c) => c.resize(cs));
         } else {
           const availW = Math.min(window.innerWidth - 60, 840);
-          const maxP1 = COLS <= 12 ? 21 : 18;
+          const maxP1 = COLS <= 8 ? 26 : COLS <= 12 ? 21 : 18;
           const p1Cell = Math.max(11, Math.min(maxP1, byH, Math.floor((availW * 0.42) / COLS)));
-          const maxMini = COLS <= 12 ? 12 : 10;
+          const maxMini = COLS <= 8 ? 16 : COLS <= 12 ? 12 : 10;
           const peerCell = Math.max(7, Math.min(maxMini, byH, Math.floor((availW * 0.5) / (COLS * peerCount))));
           p1.resize(p1Cell);
           peers.forEach((c) => c.resize(peerCell));
@@ -2614,7 +2741,7 @@
       document.getElementById('btn-create-room').addEventListener('click', () => {
         lobbyError.textContent = '';
         if (!socket || !socket.connected) { lobbyError.textContent = 'サーバーに接続されていません。'; return; }
-        socket.emit('create_room', { name: playerNameInput.value, boardSize: boardSizeSelect.value }, (res) => {
+        socket.emit('create_room', { name: playerNameInput.value, boardSize: boardSizeSelect.value, pieceMode: pieceModeSelect.value }, (res) => {
           if (!res?.ok) lobbyError.textContent = res?.error || '作成に失敗しました。';
         });
       });
@@ -2716,6 +2843,15 @@
         }
       });
 
+      pieceModeSelect.addEventListener('change', () => {
+        applyPieceMode(pieceModeSelect.value);
+        if (gameMode === 'online' && socket && onlineRoom && onlineRoom.hostId === socket.id) {
+          socket.emit('set_piece_mode', { pieceMode: pieceModeSelect.value });
+        } else {
+          setMode(gameMode);
+        }
+      });
+
       btnStart.addEventListener('click', () => {
         if (globalState === 'paused') togglePause();
         else startLocalGame();
@@ -2740,6 +2876,7 @@
 
       // Init
       bgm.init();
+      applyPieceMode(pieceModeSelect.value);
       applyBoardDimensions(boardSizeSelect.value);
       setMode('solo');
       requestAnimationFrame(loop);
